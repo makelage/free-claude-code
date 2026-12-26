@@ -1096,6 +1096,8 @@ class ModelListEditor {
     this.input = input;
     this.field = field;
     this.values = input.value ? JSON.parse(input.value) : [];
+    this.isFallback = field.key === "MODEL_FALLBACKS";
+    this.itemNoun = this.isFallback ? "fallback" : "pool model";
     this.inputId = `field-${field.key}-add`;
     this.rowComboboxes = [];
     this.rowKeys = [];
@@ -1107,11 +1109,11 @@ class ModelListEditor {
 
     const addRow = document.createElement("div");
     addRow.className = "model-list-add";
-    const addCombobox = this.modelCombobox("", "add", "New fallback model");
+    const addCombobox = this.modelCombobox("", "add", `New ${this.itemNoun}`);
     this.addInput = addCombobox.input;
-    this.addEffort = this.effortSelect("inherit", "Fallback reasoning effort");
+    this.addEffort = this.effortSelect("inherit", this.itemNoun + " reasoning effort");
     this.addEffort.id = `field-${field.key}-effort`;
-    this.addKey = this.keySelect("", 1, "Fallback API key");
+    this.addKey = this.keySelect("", 1, this.itemNoun + " API key");
     this.addProviderId = "";
     const updateAddModel = () => {
       const providerId = this.providerId(this.addInput.value);
@@ -1121,7 +1123,11 @@ class ModelListEditor {
     this.addInput.addEventListener("input", updateAddModel);
     this.addInput.addEventListener("change", updateAddModel);
 
-    this.addButton = this.actionButton("", "Add fallback", () => this.add());
+    this.addButton = this.actionButton(
+      "",
+      this.isFallback ? "Add fallback" : "Add pool model",
+      () => this.add()
+    );
     this.addButton.className = "secondary-button model-list-action";
     this.addButton.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 6v12M6 12h12" stroke-linecap="round"/></svg>';
     addRow.append(addCombobox.element, this.addEffort, this.addKey, this.addButton);
@@ -1160,12 +1166,12 @@ class ModelListEditor {
   add() {
     const value = this.addInput.value.trim();
     if (!value) {
-      showMessage("Enter a full provider/model fallback.", "error");
+      showMessage(this.isFallback ? "Enter a full provider/model fallback." : "Enter a full provider/model pool entry.", "error");
       return;
     }
     const apiKeyNumber = Number(this.addKey.value);
     if (this.values.some((entry) => entry.model === value && (entry.api_key_number ?? 1) === apiKeyNumber)) {
-      showMessage("That model and API key are already in the fallback list.", "error");
+      showMessage(this.isFallback ? "That model and API key are already in the fallback list." : "That model and API key are already in the pool.", "error");
       return;
     }
     this.values.push({ model: value, reasoning: this.addEffort.value, api_key_number: apiKeyNumber });
@@ -1212,7 +1218,7 @@ class ModelListEditor {
       const row = document.createElement("div");
       row.className = "model-list-row";
 
-      const combobox = this.modelCombobox(entry.model, `row-${index}`, `Fallback model ${index + 1}`);
+      const combobox = this.modelCombobox(entry.model, `row-${index}`, `${this.itemNoun} ${index + 1}`);
       this.rowComboboxes.push(combobox);
       const effort = this.effortSelect(entry.reasoning, `Reasoning effort for ${entry.model}`);
       effort.addEventListener("change", () => {

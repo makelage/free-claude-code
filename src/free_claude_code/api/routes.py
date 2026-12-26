@@ -392,8 +392,8 @@ async def root(
 ) -> dict[str, str]:
     return {
         "status": "ok",
-        "provider": parse_provider_type(settings.model),
-        "model": settings.model,
+        "provider": parse_provider_type(settings.primary_model),
+        "model": settings.primary_model,
     }
 
 

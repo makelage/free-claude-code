@@ -3,8 +3,10 @@
 from dataclasses import dataclass
 from typing import Literal
 
+from free_claude_code.config.model_refs import ModelFallback, encode_model_pool
 from free_claude_code.config.provider_catalog import PROVIDER_CATALOG
 from free_claude_code.config.settings import env_setting_default, settings_env_keys
+from free_claude_code.core.json_types import is_list_or_tuple
 
 _CATALOG_DEFAULT_ENV_KEYS = frozenset(
     key
@@ -74,6 +76,11 @@ class ConfigFieldSpec:
             return None
         if isinstance(value, bool):
             return "true" if value else "false"
+        if is_list_or_tuple(value) and value and all(
+            isinstance(item, ModelFallback) for item in value
+        ):
+            # Model resource pool default: the Admin UI editor's JSON form.
+            return encode_model_pool(tuple(value))
         return str(value)
 
     @property

@@ -1,12 +1,14 @@
 """Provider execution shared by inbound API adapters."""
 
 import json
+from dataclasses import replace
 from collections.abc import AsyncIterator, Callable, Mapping
 from types import MappingProxyType
 
 from loguru import logger
 
 from free_claude_code.config.reasoning import ReasoningPreference
+from free_claude_code.config.settings import Settings
 from free_claude_code.core.anthropic import (
     anthropic_request_snapshot,
     get_token_count,
@@ -63,6 +65,7 @@ class ProviderExecutor:
         log_raw_payloads: bool = False,
         request_headers: Mapping[str, str] | None = None,
         model_info_lookup: ModelInfoLookup | None = None,
+        settings: Settings | None = None,
     ) -> None:
         self._provider_resolver = provider_resolver
         self._model_info_lookup = (
@@ -77,6 +80,7 @@ class ProviderExecutor:
         self._request_headers = MappingProxyType(
             dict(request_headers) if request_headers is not None else {}
         )
+        self._settings = settings
 
     def stream_native_messages(
         self,
@@ -412,6 +416,32 @@ class ProviderExecutor:
             continuation=continuation,
         )
 
+    def _expand_key_candidates(
+        self,
+        target: ProviderModelTarget,
+        reasoning: ReasoningPreference = ReasoningPreference.INHERIT,
+    ) -> tuple[ProviderModelCandidate, ...]:
+        """Expand one model target into a per-API-key rotation sequence.
+
+        The candidate runner tries entries in order, so this makes the first
+        configured key fail over to the next key of the same provider before
+        any model fallback is attempted. Applies to every provider.
+        """
+        settings = self._settings
+        if settings is None:
+            return (ProviderModelCandidate(target, reasoning),)
+        provider = settings.providers.get(target.provider_id)
+        key_count = len(provider.api_keys) if provider is not None else 0
+        if key_count < 1 or target.api_key_number > key_count:
+            return (ProviderModelCandidate(target, reasoning),)
+        start = max(1, target.api_key_number)
+        return tuple(
+            ProviderModelCandidate(
+                replace(target, api_key_number=key), reasoning
+            )
+            for key in range(start, key_count + 1)
+        )
+
     def _response_stream(
         self,
         *,
@@ -429,7 +459,11 @@ class ProviderExecutor:
         """Compose request observations and the candidate response stream."""
 
         primary = resolved.primary
-        candidates = (ProviderModelCandidate(primary), *resolved.fallbacks)
+        candidates = self._expand_key_candidates(primary)
+        for fallback in resolved.fallbacks:
+            candidates += self._expand_key_candidates(
+                fallback.target, fallback.reasoning_preference
+            )
         gateway_model = resolved.original_model
         route_trace: dict[str, object] = {
             "request_id": request_id,

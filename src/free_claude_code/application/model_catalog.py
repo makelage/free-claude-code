@@ -96,7 +96,7 @@ def read_model_catalog(
             for ref, model in models.items()
             if pattern.search(ref)
         }
-    default_model = models.get(settings.model)
+    default_model = models.get(settings.primary_model)
     return ModelCatalog(
         models=tuple(
             sorted(

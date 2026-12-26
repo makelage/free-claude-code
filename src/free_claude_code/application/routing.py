@@ -9,6 +9,8 @@ from free_claude_code.application.errors import (
     UnknownProviderError,
 )
 from free_claude_code.config.model_refs import (
+    ModelFallback,
+    primary_model_ref,
     is_retired_model_ref,
     parse_model_name,
     parse_provider_type,
@@ -155,9 +157,22 @@ class ModelRouter:
                 reasoning_preference=reasoning_preference,
             )
 
-        provider_model_ref = self._resolve_model_ref(claude_model_name)
+        pool = self._resolve_model_pool(claude_model_name)
         reasoning_preference = self._resolve_reasoning_preference(claude_model_name)
-        primary = self._target_from_ref(provider_model_ref)
+        head = pool[0]
+        primary = self._target_from_ref(head.model, head.api_key_number)
+        pool_candidates = tuple(
+            ProviderModelCandidate(
+                self._target_from_ref(entry.model, entry.api_key_number),
+                entry.reasoning,
+            )
+            for entry in pool[1:]
+        )
+        fallbacks = pool_candidates + tuple(
+            candidate
+            for candidate in self._fallback_targets(primary)
+            if candidate not in pool_candidates
+        )
         if primary.provider_model != claude_model_name:
             logger.debug(
                 "MODEL MAPPING: '{}' -> '{}'",
@@ -167,7 +182,7 @@ class ModelRouter:
         return ResolvedModelRoute(
             original_model=claude_model_name,
             primary=primary,
-            fallbacks=self._fallback_targets(primary),
+            fallbacks=fallbacks,
             reasoning_preference=reasoning_preference,
         )
 
@@ -228,9 +243,10 @@ class ModelRouter:
             else model_name
         )
         if is_retired_model_ref(candidate):
+            primary_ref = primary_model_ref(self._settings.model)
             return (
-                parse_provider_type(self._settings.model),
-                parse_model_name(self._settings.model),
+                parse_provider_type(primary_ref),
+                parse_model_name(primary_ref),
                 decoded.force_reasoning_off if decoded is not None else False,
             )
         replacement = replace_retired_model_ref(candidate)
@@ -271,14 +287,16 @@ class ModelRouter:
             return None, None, False
         return provider_id, provider_model, False
 
-    def _resolve_model_ref(self, claude_model_name: str) -> str:
-        """Resolve a Claude model name to the configured provider/model ref."""
+    def _resolve_model_pool(
+        self, claude_model_name: str
+    ) -> tuple[ModelFallback, ...]:
+        """Resolve a Claude model name to an ordered provider/model pool."""
 
         route = self._matched_route(claude_model_name)
         if route is not None:
-            model: object = getattr(self._settings, route[1])
-            if isinstance(model, str):
-                return model
+            pool: object = getattr(self._settings, route[1])
+            if pool:
+                return pool  # type: ignore[return-value]
         return self._settings.model
 
     def _resolve_reasoning_preference(

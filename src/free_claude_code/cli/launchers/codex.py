@@ -22,7 +22,7 @@ def _configure(
     return prepare_codex_launch(
         binary_path=ctx.binary_path,
         proxy_root_url=ctx.proxy_root_url,
-        model=ctx.settings.model,
+        model=ctx.settings.primary_model,
         models=catalog.models,
         base_env=ctx.base_env,
         args=args,
