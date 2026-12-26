@@ -1,5 +1,6 @@
 """Application model inventory and presentation order, independent of clients."""
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
@@ -88,6 +89,14 @@ def read_model_catalog(
             model.provider_model_ref,
         )
 
+    if settings.model_visible_regex:
+        pattern = re.compile(settings.model_visible_regex)
+        models = {
+            ref: model
+            for ref, model in models.items()
+            if pattern.search(ref)
+        }
+    default_model = models.get(settings.model)
     return ModelCatalog(
         models=tuple(
             sorted(
@@ -95,7 +104,7 @@ def read_model_catalog(
                 key=order,
             )
         ),
-        default_model_id=models[settings.model].wire_slug,
+        default_model_id=(default_model.wire_slug if default_model else ""),
     )
 
 

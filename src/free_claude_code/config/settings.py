@@ -295,6 +295,11 @@ class Settings(BaseModel):
         validation_alias="MODEL_FALLBACKS",
     )
 
+    # Regex (re.search) on provider/model refs; when set, /v1/models lists only matches
+    model_visible_regex: OptionalNonEmptyString = Field(
+        default=None, validation_alias="MODEL_VISIBLE_REGEX"
+    )
+
     # ==================== Provider Rate Limiting ====================
     provider_rate_limit: int = Field(
         default=1, gt=0, validation_alias="PROVIDER_RATE_LIMIT"
@@ -443,6 +448,12 @@ class Settings(BaseModel):
     proxy_auth_token: NonEmptyString = Field(
         default="freecc",
         validation_alias="ANTHROPIC_AUTH_TOKEN",
+    )
+    # When false, Admin pages/APIs accept connections from any client IP
+    # instead of only loopback. Default True keeps the admin surface local-only.
+    admin_only_local: bool = Field(
+        default=True,
+        validation_alias="ADMIN_ONLY_LOCAL",
     )
 
     @field_validator("max_message_log_entries_per_chat", mode="before")

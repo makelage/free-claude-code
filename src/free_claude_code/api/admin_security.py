@@ -5,6 +5,9 @@ from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request
 
+from free_claude_code.config.settings import Settings
+from .dependencies import get_services
+
 
 def _is_loopback_host(host: str | None) -> bool:
     if host is None:
@@ -55,9 +58,16 @@ def _authority_is_local(authority: str | None) -> bool:
     )
 
 
-def require_loopback_admin(request: Request) -> None:
-    """Allow Admin access only from the local machine."""
+def _current_settings(request: Request) -> Settings:
+    services = get_services(request)
+    return services.requests.current_settings()
 
+
+def require_loopback_admin(request: Request) -> None:
+    """Allow Admin access only from the local machine unless ADMIN_ONLY_LOCAL=false."""
+    settings = _current_settings(request)
+    if not settings.admin_only_local:
+        return
     client_host = request.client.host if request.client is not None else None
     if not _is_loopback_host(client_host):
         raise HTTPException(status_code=403, detail="Admin UI is local-only")

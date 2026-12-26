@@ -4,7 +4,7 @@ import json
 from collections.abc import Mapping
 from typing import Annotated, cast
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from loguru import logger
 from pydantic import ValidationError
@@ -420,12 +420,16 @@ async def probe_health() -> Response:
 async def list_models(
     view: ModelCatalogView | None = None,
     x_fcc_model_view: ModelCatalogView | None = Header(default=None),
+    all: bool = Query(default=False, alias="all"),
     services: ApiServices = Depends(get_services),
     _auth: None = Depends(require_proxy_auth),
 ) -> ModelsListResponse:
     """List the model ids this proxy advertises to compatible clients."""
     trace_event(stage="ingress", event="free_claude_code.api.models.list", source="api")
     snapshot = services.requests.catalog_snapshot()
+    settings = snapshot.settings
+    if all and settings.model_visible_regex:
+        settings = settings.model_copy(update={"model_visible_regex": None})
     if view is None:
         view = x_fcc_model_view
     return build_models_list_response(

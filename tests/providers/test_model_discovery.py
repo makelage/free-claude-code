@@ -98,12 +98,24 @@ def test_provider_catalog_contract_is_metadata_only() -> None:
 
 
 @pytest.mark.asyncio
-async def test_nim_lists_openai_compatible_model_infos() -> None:
-    config = make_provider_config(api_key="test-key", base_url=NVIDIA_NIM_DEFAULT_BASE)
+@pytest.mark.parametrize(
+    ("base_url", "expected"),
+    [
+        (
+            NVIDIA_NIM_DEFAULT_BASE,
+            ("nvidia/model", "mistralai/mistral-large-4-1t-a52b"),
+        ),
+        ("https://private-nim.example/v1", ("nvidia/model",)),
+    ],
+)
+async def test_nim_additional_models_apply_only_to_hosted_discovery(
+    base_url: str, expected: tuple[str, ...]
+) -> None:
+    config = make_provider_config(api_key="test-key", base_url=base_url)
     provider = NvidiaNimProvider(config, admission=immediate_admission())
 
     payload: JsonObject = {"data": [{"id": "nvidia/model"}]}
-    assert await list_standard_models(provider, payload) == _infos("nvidia/model")
+    assert await list_standard_models(provider, payload) == _infos(*expected)
 
 
 @pytest.mark.asyncio
