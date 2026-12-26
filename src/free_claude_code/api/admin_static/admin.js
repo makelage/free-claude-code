@@ -1108,16 +1108,18 @@ class ModelListEditor {
     this.element.modelListEditor = this;
 
     const addRow = document.createElement("div");
-    addRow.className = "model-list-add";
+    addRow.className = `model-list-add${this.isFallback ? "" : " model-list-add--compact"}`;
     const addCombobox = this.modelCombobox("", "add", `New ${this.itemNoun}`);
     this.addInput = addCombobox.input;
-    this.addEffort = this.effortSelect("inherit", this.itemNoun + " reasoning effort");
-    this.addEffort.id = `field-${field.key}-effort`;
-    this.addKey = this.keySelect("", 1, this.itemNoun + " API key");
+    this.addEffort = this.isFallback ? this.effortSelect("inherit", this.itemNoun + " reasoning effort") : null;
+    this.addEffort?.id && (this.addEffort.id = `field-${field.key}-effort`);
+    this.addKey = this.isFallback ? this.keySelect("", 1, this.itemNoun + " API key") : null;
     this.addProviderId = "";
     const updateAddModel = () => {
       const providerId = this.providerId(this.addInput.value);
-      this.updateKeySelect(this.addKey, this.addInput.value, providerId === this.addProviderId ? Number(this.addKey.value) : 1);
+      if (this.addKey) {
+        this.updateKeySelect(this.addKey, this.addInput.value, providerId === this.addProviderId ? Number(this.addKey.value) : 1);
+      }
       this.addProviderId = providerId;
     };
     this.addInput.addEventListener("input", updateAddModel);
@@ -1130,7 +1132,7 @@ class ModelListEditor {
     );
     this.addButton.className = "secondary-button model-list-action";
     this.addButton.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 6v12M6 12h12" stroke-linecap="round"/></svg>';
-    addRow.append(addCombobox.element, this.addEffort, this.addKey, this.addButton);
+    addRow.append(addCombobox.element, ...(this.addEffort ? [this.addEffort] : []), ...(this.addKey ? [this.addKey] : []), this.addButton);
 
     this.rows = document.createElement("div");
     this.rows.className = "model-list-rows";
@@ -1169,16 +1171,16 @@ class ModelListEditor {
       showMessage(this.isFallback ? "Enter a full provider/model fallback." : "Enter a full provider/model pool entry.", "error");
       return;
     }
-    const apiKeyNumber = Number(this.addKey.value);
+    const apiKeyNumber = this.addKey ? Number(this.addKey.value) : 1;
     if (this.values.some((entry) => entry.model === value && (entry.api_key_number ?? 1) === apiKeyNumber)) {
       showMessage(this.isFallback ? "That model and API key are already in the fallback list." : "That model and API key are already in the pool.", "error");
       return;
     }
-    this.values.push({ model: value, reasoning: this.addEffort.value, api_key_number: apiKeyNumber });
+    this.values.push({ model: value, reasoning: this.addEffort ? this.addEffort.value : "inherit", ...(this.isFallback ? { api_key_number: apiKeyNumber } : {}) });
     this.addInput.value = "";
-    this.addEffort.value = "inherit";
+    if (this.addEffort) this.addEffort.value = "inherit";
     this.addProviderId = "";
-    this.updateKeySelect(this.addKey, "", 1);
+    if (this.addKey) this.updateKeySelect(this.addKey, "", 1);
     showMessage("");
     this.sync();
     this.renderRows();
@@ -1216,21 +1218,25 @@ class ModelListEditor {
 
     this.values.forEach((entry, index) => {
       const row = document.createElement("div");
-      row.className = "model-list-row";
+      row.className = `model-list-row${this.isFallback ? "" : " model-list-row--compact"}`;
 
       const combobox = this.modelCombobox(entry.model, `row-${index}`, `${this.itemNoun} ${index + 1}`);
       this.rowComboboxes.push(combobox);
-      const effort = this.effortSelect(entry.reasoning, `Reasoning effort for ${entry.model}`);
-      effort.addEventListener("change", () => {
-        entry.reasoning = effort.value;
-        this.sync();
-      });
-      const key = this.keySelect(entry.model, entry.api_key_number ?? 1, `API key for ${entry.model}`);
-      this.rowKeys.push({ entry, select: key });
-      key.addEventListener("change", () => {
-        entry.api_key_number = Number(key.value);
-        this.sync();
-      });
+      const effort = this.isFallback ? this.effortSelect(entry.reasoning, `Reasoning effort for ${entry.model}`) : null;
+      if (effort) {
+        effort.addEventListener("change", () => {
+          entry.reasoning = effort.value;
+          this.sync();
+        });
+      }
+      const key = this.isFallback ? this.keySelect(entry.model, entry.api_key_number ?? 1, `API key for ${entry.model}`) : null;
+      if (key) {
+        this.rowKeys.push({ entry, select: key });
+        key.addEventListener("change", () => {
+          entry.api_key_number = Number(key.value);
+          this.sync();
+        });
+      }
 
       const handle = this.actionButton("⠿", `Move ${entry.model}`);
       handle.classList.add("model-list-drag");
@@ -1256,10 +1262,12 @@ class ModelListEditor {
       const updateModel = () => {
         const previousProvider = this.providerId(entry.model);
         entry.model = combobox.input.value.trim();
-        if (this.providerId(entry.model) !== previousProvider) entry.api_key_number = 1;
-        this.updateKeySelect(key, entry.model, entry.api_key_number ?? 1);
-        key.setAttribute("aria-label", `API key for ${entry.model}`);
-        effort.setAttribute("aria-label", `Reasoning effort for ${entry.model}`);
+        if (this.isFallback && this.providerId(entry.model) !== previousProvider) entry.api_key_number = 1;
+        if (effort) effort?.setAttribute("aria-label", `Reasoning effort for ${entry.model}`);
+        if (key) {
+          this.updateKeySelect(key, entry.model, entry.api_key_number ?? 1);
+          key.setAttribute("aria-label", `API key for ${entry.model}`);
+        }
         handle.setAttribute("aria-label", `Move ${entry.model}`);
         remove.setAttribute("aria-label", `Remove ${entry.model}`);
         this.sync();
@@ -1267,7 +1275,7 @@ class ModelListEditor {
       combobox.input.addEventListener("input", updateModel);
       combobox.input.addEventListener("change", updateModel);
 
-      row.append(handle, combobox.element, effort, key, remove);
+      row.append(handle, combobox.element, ...(effort ? [effort] : []), ...(key ? [key] : []), remove);
       this.rows.appendChild(row);
     });
   }
@@ -1354,7 +1362,9 @@ class ModelListEditor {
   }
 
   refreshKeyOptions() {
-    this.updateKeySelect(this.addKey, this.addInput.value, Number(this.addKey.value));
+    if (this.addKey) {
+      this.updateKeySelect(this.addKey, this.addInput.value, Number(this.addKey.value));
+    }
     this.rowKeys.forEach(({ entry, select }) => this.updateKeySelect(select, entry.model, entry.api_key_number ?? 1));
   }
 

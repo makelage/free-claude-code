@@ -14,6 +14,7 @@ from free_claude_code.core.anthropic import (
     get_token_count,
 )
 from free_claude_code.core.anthropic.tokens import TokenCounter
+from free_claude_code.core.failures import ExecutionFailure, FailureKind
 from free_claude_code.core.gemini.tokens import estimate_gemini_input_tokens
 from free_claude_code.core.openai_responses import (
     OpenAIResponsesRequest,
@@ -29,6 +30,7 @@ from free_claude_code.core.trace import (
     traced_async_stream,
 )
 
+from ..core.model_cooldown import ModelCooldown, model_cooldown
 from .model_fallback import CandidateStreamOpener, WireApi, stream_model_candidates
 from .ports import ModelInfoLookup, ProviderCall, ProviderResolver
 from .reasoning import (
@@ -66,6 +68,7 @@ class ProviderExecutor:
         request_headers: Mapping[str, str] | None = None,
         model_info_lookup: ModelInfoLookup | None = None,
         settings: Settings | None = None,
+        model_cooldown: ModelCooldown | None = None,
     ) -> None:
         self._provider_resolver = provider_resolver
         self._model_info_lookup = (
@@ -81,6 +84,45 @@ class ProviderExecutor:
             dict(request_headers) if request_headers is not None else {}
         )
         self._settings = settings
+        self._model_cooldown = model_cooldown if model_cooldown is not None else model_cooldown
+
+    def _track_stream(
+        self,
+        stream: AsyncIterator[StreamOutput],
+        target: ProviderModelTarget,
+    ) -> AsyncIterator[StreamOutput]:
+        """Wrap a provider stream to record failures/successes for cooldown.
+
+        A failed stream increments the entry's failure count (starting cooldown
+        at the threshold); a fully consumed stream clears the record.
+        """
+
+        async def _aiter() -> AsyncIterator[StreamOutput]:
+            failed = False
+            try:
+                while True:
+                    try:
+                        chunk = await anext(stream)
+                    except StopAsyncIteration:
+                        break
+                    except ExecutionFailure:
+                        failed = True
+                        self._model_cooldown.record_failure(
+                            target.provider_id,
+                            target.provider_model,
+                            target.api_key_number,
+                        )
+                        raise
+                    yield chunk
+            finally:
+                if not failed:
+                    self._model_cooldown.record_success(
+                        target.provider_id,
+                        target.provider_model,
+                        target.api_key_number,
+                    )
+
+        return _aiter()
 
     def stream_native_messages(
         self,
@@ -96,30 +138,45 @@ class ProviderExecutor:
             continuation: ContinuationSeed | None,
         ) -> AsyncIterator[StreamOutput]:
             target = candidate.target
+            if self._model_cooldown.is_cooled_down(
+                target.provider_id, target.provider_model, target.api_key_number
+            ):
+                raise ExecutionFailure(
+                    kind=FailureKind.UNAVAILABLE,
+                    status_code=503,
+                    message=(
+                        f"{target.provider_id}/{target.provider_model} key "
+                        f"{target.api_key_number} is in cooldown"
+                    ),
+                    retryable=False,
+                )
             provider = await self._provider_resolver(
                 target.provider_id, target.api_key_number
             )
-            return provider.stream_native_messages(
-                routed.request.with_model(target.provider_model),
-                ProviderCall(
-                    request_id=request_id,
-                    response_model=routed.resolved.original_model,
-                    reasoning=native_reasoning,
-                    # Native forwarding relays the upstream's own usage.
-                    input_tokens=0,
-                    request_headers=self._request_headers,
-                    continuation=continuation,
+            return self._track_stream(
+                provider.stream_native_messages(
+                    routed.request.with_model(target.provider_model),
+                    ProviderCall(
+                        request_id=request_id,
+                        response_model=routed.resolved.original_model,
+                        reasoning=native_reasoning,
+                        # Native forwarding relays the upstream's own usage.
+                        input_tokens=0,
+                        request_headers=self._request_headers,
+                        continuation=continuation,
+                    ),
+                    reasoning_override=(
+                        None
+                        if candidate.reasoning_preference
+                        in {ReasoningPreference.INHERIT, ReasoningPreference.CLIENT}
+                        else resolve_fallback_reasoning(
+                            native_reasoning,
+                            candidate.reasoning_preference,
+                            client=native_reasoning,
+                        )
+                    ),
                 ),
-                reasoning_override=(
-                    None
-                    if candidate.reasoning_preference
-                    in {ReasoningPreference.INHERIT, ReasoningPreference.CLIENT}
-                    else resolve_fallback_reasoning(
-                        native_reasoning,
-                        candidate.reasoning_preference,
-                        client=native_reasoning,
-                    )
-                ),
+                target,
             )
 
         messages = routed.request.body["messages"]
@@ -164,6 +221,18 @@ class ProviderExecutor:
             continuation: ContinuationSeed | None,
         ) -> AsyncIterator[StreamOutput]:
             target = candidate.target
+            if self._model_cooldown.is_cooled_down(
+                target.provider_id, target.provider_model, target.api_key_number
+            ):
+                raise ExecutionFailure(
+                    kind=FailureKind.UNAVAILABLE,
+                    status_code=503,
+                    message=(
+                        f"{target.provider_id}/{target.provider_model} key "
+                        f"{target.api_key_number} is in cooldown"
+                    ),
+                    retryable=False,
+                )
             provider = await self._provider_resolver(
                 target.provider_id, target.api_key_number
             )
@@ -176,20 +245,23 @@ class ProviderExecutor:
                     preference=candidate.reasoning_preference,
                 )
             )
-            return provider.stream_messages(
-                request,
-                self._call(
-                    request_id=request_id,
-                    response_model=routed.resolved.original_model,
-                    reasoning=resolve_fallback_reasoning(
-                        routed.reasoning,
-                        candidate.reasoning_preference,
-                        client=client_reasoning,
+            return self._track_stream(
+                provider.stream_messages(
+                    request,
+                    self._call(
+                        request_id=request_id,
+                        response_model=routed.resolved.original_model,
+                        reasoning=resolve_fallback_reasoning(
+                            routed.reasoning,
+                            candidate.reasoning_preference,
+                            client=client_reasoning,
+                        ),
+                        input_tokens=input_tokens,
+                        target=target,
+                        continuation=continuation,
                     ),
-                    input_tokens=input_tokens,
-                    target=target,
-                    continuation=continuation,
                 ),
+                target,
             )
 
         return self._response_stream(
@@ -224,6 +296,18 @@ class ProviderExecutor:
             continuation: ContinuationSeed | None,
         ) -> AsyncIterator[StreamOutput]:
             target = candidate.target
+            if self._model_cooldown.is_cooled_down(
+                target.provider_id, target.provider_model, target.api_key_number
+            ):
+                raise ExecutionFailure(
+                    kind=FailureKind.UNAVAILABLE,
+                    status_code=503,
+                    message=(
+                        f"{target.provider_id}/{target.provider_model} key "
+                        f"{target.api_key_number} is in cooldown"
+                    ),
+                    retryable=False,
+                )
             provider = await self._provider_resolver(
                 target.provider_id, target.api_key_number
             )
@@ -236,20 +320,23 @@ class ProviderExecutor:
                     preference=candidate.reasoning_preference,
                 )
             )
-            return provider.stream_responses(
-                request,
-                self._call(
-                    request_id=request_id,
-                    response_model=routed.resolved.original_model,
-                    reasoning=resolve_fallback_reasoning(
-                        routed.reasoning,
-                        candidate.reasoning_preference,
-                        client=client_reasoning,
+            return self._track_stream(
+                provider.stream_responses(
+                    request,
+                    self._call(
+                        request_id=request_id,
+                        response_model=routed.resolved.original_model,
+                        reasoning=resolve_fallback_reasoning(
+                            routed.reasoning,
+                            candidate.reasoning_preference,
+                            client=client_reasoning,
+                        ),
+                        input_tokens=input_tokens,
+                        target=target,
+                        continuation=continuation,
                     ),
-                    input_tokens=input_tokens,
-                    target=target,
-                    continuation=continuation,
                 ),
+                target,
             )
 
         raw_input = routed.request.input
@@ -291,6 +378,18 @@ class ProviderExecutor:
             continuation: ContinuationSeed | None,
         ) -> AsyncIterator[StreamOutput]:
             target = candidate.target
+            if self._model_cooldown.is_cooled_down(
+                target.provider_id, target.provider_model, target.api_key_number
+            ):
+                raise ExecutionFailure(
+                    kind=FailureKind.UNAVAILABLE,
+                    status_code=503,
+                    message=(
+                        f"{target.provider_id}/{target.provider_model} key "
+                        f"{target.api_key_number} is in cooldown"
+                    ),
+                    retryable=False,
+                )
             provider = await self._provider_resolver(
                 target.provider_id, target.api_key_number
             )
@@ -303,20 +402,23 @@ class ProviderExecutor:
                     else candidate.reasoning_preference
                 ),
             )
-            return provider.stream_gemini(
-                request,
-                self._call(
-                    request_id=request_id,
-                    response_model=routed.resolved.original_model,
-                    reasoning=resolve_fallback_reasoning(
-                        routed.reasoning,
-                        candidate.reasoning_preference,
-                        client=client_reasoning,
+            return self._track_stream(
+                provider.stream_gemini(
+                    request,
+                    self._call(
+                        request_id=request_id,
+                        response_model=routed.resolved.original_model,
+                        reasoning=resolve_fallback_reasoning(
+                            routed.reasoning,
+                            candidate.reasoning_preference,
+                            client=client_reasoning,
+                        ),
+                        input_tokens=input_tokens,
+                        target=target,
+                        continuation=continuation,
                     ),
-                    input_tokens=input_tokens,
-                    target=target,
-                    continuation=continuation,
                 ),
+                target,
             )
 
         return self._response_stream(
@@ -435,6 +537,14 @@ class ProviderExecutor:
         if key_count < 1 or target.api_key_number > key_count:
             return (ProviderModelCandidate(target, reasoning),)
         start = max(1, target.api_key_number)
+        if key_count > 1:
+            logger.info(
+                "Key rotation for {provider}/{model}: trying API keys {start}..{count}",
+                provider=target.provider_id,
+                model=target.provider_model,
+                start=start,
+                count=key_count,
+            )
         return tuple(
             ProviderModelCandidate(
                 replace(target, api_key_number=key), reasoning

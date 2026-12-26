@@ -4,6 +4,8 @@ import asyncio
 import sys
 from collections.abc import AsyncGenerator, AsyncIterator, Callable
 
+from loguru import logger
+
 from free_claude_code.core.failures import ExecutionFailure
 from free_claude_code.core.request_outcomes import record_request_route
 from free_claude_code.core.stream_delivery import StreamDeliveryState
@@ -36,10 +38,22 @@ async def stream_model_candidates(
         raise RuntimeError("Generation requires a response delivery context")
     continuation: ContinuationSeed | None = None
     for index, candidate in enumerate(candidates):
+        target = candidate.target
         if index != 0:
             # A replacement can fail before its provider opens an attempt.
             delivery.begin_attempt()
-        target = candidate.target
+            prev_target = candidates[index - 1].target
+            if (
+                prev_target.provider_id == target.provider_id
+                and prev_target.api_key_number != target.api_key_number
+            ):
+                logger.info(
+                    "Rotating API key for {provider}/{model}: key {old} -> {new}",
+                    provider=target.provider_id,
+                    model=target.provider_model,
+                    old=prev_target.api_key_number,
+                    new=target.api_key_number,
+                )
         record_request_route(target.provider_id, target.provider_model)
         provider_stream: AsyncIterator[StreamOutput] | None = None
         candidate_committed = False

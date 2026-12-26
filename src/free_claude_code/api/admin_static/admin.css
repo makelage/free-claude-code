@@ -705,7 +705,7 @@ button.startup-busy::before,
   grid-column: 1 / -1;
 }
 
-.model-list-editor,
+.model-list-add,
 .model-list-rows {
   display: grid;
   gap: 8px;
@@ -719,10 +719,21 @@ button.startup-busy::before,
   align-items: center;
 }
 
+.model-list-add--compact {
+  grid-template-columns: minmax(200px, 1fr) 40px;
+}
+
 .model-list-add > .model-combobox { grid-column: 2; }
 .model-list-add > select:first-of-type { grid-column: 3; }
 .model-list-add > select:last-of-type { grid-column: 4; }
 .model-list-add > button { grid-column: 5; }
+
+.model-list-add--compact > .model-combobox { grid-column: 1; }
+.model-list-add--compact > button { grid-column: 2; }
+
+.model-list-row--compact {
+  grid-template-columns: 20px minmax(0, 1fr) 40px;
+}
 
 .model-list-editor .model-list-action {
   width: 40px;
