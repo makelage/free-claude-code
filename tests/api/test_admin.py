@@ -125,7 +125,7 @@ def test_admin_retirement_preview_apply_and_runtime_agree(
     assert "http://user:secret@proxy.test" not in string_payload(body["env_preview"])
     assert "PRIVATE=********" in string_payload(body["env_preview"])
     effective = provider_manager_for_app(app).current_settings()
-    assert effective.model == "groq/default"
+    assert effective.primary_model == "groq/default"
     assert effective.model_opus is None and effective.model_sonnet is None
     assert effective.model_fallbacks == (
         ModelFallback(model="groq/a"),
@@ -170,7 +170,8 @@ def test_admin_super_migration_preview_apply_and_runtime_agree(
     assert values["REASONING_SONNET"] == "off"
     assert values["PRIVATE"] == "hidden"
     effective = provider_manager_for_app(app).current_settings()
-    assert effective.model == effective.model_sonnet == effective.model_opus == new
+    assert effective.primary_model == new
+    assert effective.model_sonnet[0].model == new and effective.model_opus[0].model == new
     assert effective.model_fallbacks == (
         ModelFallback(model=new),
         ModelFallback(model="groq/backup"),
@@ -874,11 +875,11 @@ def test_admin_config_masks_secrets_and_exposes_manifest(
         }
     }
     assert model_field_types == {
-        "MODEL": "model",
-        "MODEL_FABLE": "optional_model",
-        "MODEL_OPUS": "optional_model",
-        "MODEL_SONNET": "optional_model",
-        "MODEL_HAIKU": "optional_model",
+        "MODEL": "model_list",
+        "MODEL_FABLE": "model_list",
+        "MODEL_OPUS": "model_list",
+        "MODEL_SONNET": "model_list",
+        "MODEL_HAIKU": "model_list",
         "MODEL_FALLBACKS": "model_list",
     }
     fallback_field = next(

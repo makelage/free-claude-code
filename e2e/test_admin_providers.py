@@ -125,17 +125,13 @@ def test_configured_provider_check_keeps_readiness_and_adds_models(
 
     close_provider(page)
     page.get_by_role("button", name="Model Config", exact=True).click()
-    fable = page.get_by_role(
-        "combobox",
-        name="Fable Override default",
-        exact=True,
-    )
-    page.get_by_role("button", name="Show Fable Override options", exact=True).click()
-    expect(page.get_by_role("listbox").get_by_role("option")).to_have_count(1)
-    expect(page.get_by_role("option", name="None", exact=True)).to_be_visible()
+    # MODEL_FABLE is a resource pool editor: one add-row per pool entry.
+    fable = page.locator("#field-MODEL_FABLE-add")
+    fable.click()
+    listbox = page.locator("#model-options-MODEL_FABLE-add")
     fable.fill("vendor/model-a")
     expect(
-        page.get_by_role("option", name="open_router/vendor/model-a", exact=True)
+        listbox.get_by_role("option", name="open_router/vendor/model-a", exact=True)
     ).to_be_visible()
 
 

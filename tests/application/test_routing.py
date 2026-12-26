@@ -5,7 +5,7 @@ import pytest
 from free_claude_code.application.errors import UnknownProviderError
 from free_claude_code.application.routing import ModelRouter
 from free_claude_code.config.loader import settings_from_env
-from free_claude_code.config.model_refs import ModelFallback
+from free_claude_code.config.model_refs import ModelFallback, single_model_pool
 from free_claude_code.config.provider_catalog import PROVIDER_CATALOG
 from free_claude_code.config.reasoning import ReasoningPreference
 from free_claude_code.config.settings import Settings
@@ -575,7 +575,7 @@ def test_model_router_logs_mapping(settings: Settings) -> None:
 def test_model_router_preserves_typed_error_for_unknown_mapped_provider(
     settings: Settings,
 ) -> None:
-    settings = settings.model_copy(update={"model": "unknown/model"})
+    settings = settings.model_copy(update={"model": single_model_pool("unknown/model")})
 
     with pytest.raises(UnknownProviderError) as exc_info:
         _ = ModelRouter(settings).resolve("claude-2.1")

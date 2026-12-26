@@ -80,7 +80,7 @@ def test_nvidia_migration_preserves_explicit_selection_and_source(
     assert snapshot.settings.reasoning_policy is ReasoningPreference.HIGH
     assert snapshot.settings.reasoning_opus is ReasoningPreference.OFF
     if key != "MODEL":
-        assert snapshot.settings.model == "groq/default"
+        assert snapshot.settings.primary_model == "groq/default"
     assert (managed, process) == before
 
 
@@ -214,7 +214,7 @@ def test_builtin_effort_is_from_client_with_inherited_tier_efforts() -> None:
         assert getattr(settings, f"model_{tier}") is None
         assert getattr(settings, f"reasoning_{tier}") is ReasoningPreference.INHERIT
         route = router.resolve(f"claude-{tier}-test")
-        assert route.primary.provider_model_ref == settings.model
+        assert route.primary.provider_model_ref == settings.primary_model
         assert route.reasoning_preference is ReasoningPreference.CLIENT
 
 
@@ -250,7 +250,7 @@ def test_retirement_normalizes_sources_without_resurrecting_overrides(
         retired if source is ConfigSource.MANAGED else managed,
         retired if source is ConfigSource.PROCESS else {},
     )
-    assert snapshot.settings.model == DEFAULT_MODEL
+    assert snapshot.settings.primary_model == DEFAULT_MODEL
     assert getattr(snapshot.settings, f"model_{tier.lower()}") is None
     assert (
         getattr(snapshot.settings, f"reasoning_{tier.lower()}")
@@ -279,7 +279,7 @@ def test_retirement_preserves_effective_default_order_and_process_environment(
         },
         dict(loader.os.environ),
     )
-    assert snapshot.settings.model == "groq/default"
+    assert snapshot.settings.primary_model == "groq/default"
     assert snapshot.settings.model_opus is None
     assert snapshot.sources["MODEL_OPUS"] is ConfigSource.PROCESS
     assert snapshot.settings.model_fallbacks == (
@@ -375,7 +375,7 @@ def test_direct_settings_construction_performs_no_environment_io(
 
     settings = Settings()
 
-    assert settings.model.startswith("nvidia_nim/")
+    assert settings.primary_model.startswith("nvidia_nim/")
     assert settings.provider_rate_limit == 1
 
 
@@ -457,7 +457,7 @@ def test_process_precedence_and_managed_token_exception() -> None:
         },
     )
 
-    assert snapshot.settings.model == "groq/process"
+    assert snapshot.settings.primary_model == "groq/process"
     assert snapshot.sources["MODEL"] is ConfigSource.PROCESS
     assert snapshot.settings.proxy_auth_token == "managed-token"
     assert snapshot.sources["ANTHROPIC_AUTH_TOKEN"] is ConfigSource.MANAGED

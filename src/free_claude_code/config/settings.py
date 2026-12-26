@@ -11,6 +11,7 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    ValidationInfo,
     SerializerFunctionWrapHandler,
     StringConstraints,
     ValidationInfo,
@@ -252,13 +253,13 @@ class Settings(BaseModel):
                         keys = self.providers[provider_id].api_keys
                     else:
                         raise ValueError(
-                            f"MODEL_FALLBACKS: {provider_id} has no API key list."
+                            f"{field.upper()}: {provider_id} has no API key list."
                         )
                     if ref.api_key_number > len(keys):
                         raise ValueError(
-                            f"MODEL_FALLBACKS: {ref.model} selects Key "
+                            f"{field.upper()}: {ref.model} selects Key "
                             f"{ref.api_key_number}, but only {len(keys)} keys are "
-                            "configured. Update the fallback selection first."
+                            "configured. Update the selection first."
                         )
         return self
 
@@ -274,6 +275,7 @@ class Settings(BaseModel):
         default=1.0, validation_alias="MESSAGING_RATE_WINDOW"
     )
 
+    # ==================== Model ====================
     # Ordered resource pools of provider/models (fallback). The first entry is
     # the primary route; when the logical model is called, pool entries are
     # tried one by one (first entry first), continuing to MODEL_FALLBACKS
@@ -310,14 +312,11 @@ class Settings(BaseModel):
     model_visible_regex: OptionalNonEmptyString = Field(
         default=None, validation_alias="MODEL_VISIBLE_REGEX"
     )
-
     @property
     def primary_model(self) -> str:
         """The MODEL pool's first entry, i.e. the primary route ref."""
 
         return self.model[0].model
-
-    # ==================== Provider Rate Limiting ====================
 
     # ==================== Provider Rate Limiting ====================
     provider_rate_limit: int = Field(

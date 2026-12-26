@@ -36,6 +36,7 @@ from free_claude_code.providers.runtime.runtime import ProviderRuntime
 from free_claude_code.runtime.application import ApplicationRuntime
 from free_claude_code.runtime.configuration import ConfigurationService
 from free_claude_code.runtime.provider_manager import ProviderRuntimeManager
+from free_claude_code.config.model_refs import single_model_pool
 from tests.assertions import background_task, cancel_and_assert_cancelled
 from tests.harnesses.test_integration_refresh import OLD_CLAUDE, OLD_CODEX, TOKEN
 from tests.harnesses.test_jetbrains_acp_integration import install, write
@@ -390,7 +391,7 @@ async def test_codex_refresh_rechecks_catalog_generation_before_writing(
         generation = await original(wait)
         calls += 1
         if calls == 1:
-            settings = runtime.settings.model_copy(update={"model": "nvidia_nim/new"})
+            settings = runtime.settings.model_copy(update={"model": single_model_pool("nvidia_nim/new")})
             await runtime.provider_manager.replace(settings, commit=AsyncMock())
         return generation
 
