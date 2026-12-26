@@ -306,6 +306,11 @@ class Settings(BaseModel):
         validation_alias="MODEL_FALLBACKS",
     )
 
+    # Regex (re.search) on provider/model refs; when set, /v1/models lists only matches
+    model_visible_regex: OptionalNonEmptyString = Field(
+        default=None, validation_alias="MODEL_VISIBLE_REGEX"
+    )
+
     @property
     def primary_model(self) -> str:
         """The MODEL pool's first entry, i.e. the primary route ref."""
