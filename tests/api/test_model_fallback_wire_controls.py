@@ -25,6 +25,7 @@ from free_claude_code.core.anthropic.sse import parse_sse_text
 from free_claude_code.core.openai_responses import OpenAIResponsesRequest
 from free_claude_code.providers.custom import CustomProvider
 from free_claude_code.providers.runtime.config import build_custom_provider_config
+from free_claude_code.config.model_refs import single_model_pool
 from tests.api.model_fallback_support import (
     ControlledFallbackProvider,
     execution_failure,
@@ -90,7 +91,7 @@ async def test_classifier_fallback_keeps_manual_thinking_compatible(
     )
     try:
         response = await handler.create(
-            classifier_request().model_copy(update={"model": "nvidia_nim/primary"})
+            classifier_request().model_copy(update={"model": single_model_pool("nvidia_nim/primary")})
         )
         assert isinstance(response, JSONResponse) and response.status_code == 200
         assert json.loads(bytes(response.body))["content"] == [

@@ -101,6 +101,78 @@ def encode_model_fallbacks(value: tuple[ModelFallback, ...]) -> str:
     )
 
 
+def encode_model_pool(entries: tuple[ModelFallback, ...] | list[ModelFallback]) -> str:
+    """Encode one model resource pool as the JSON array form used by env values."""
+
+    return encode_model_fallbacks(tuple(entries))
+
+
+def primary_model_ref(entries: tuple[ModelFallback, ...] | None) -> str | None:
+    """Return the pool's first (primary) model ref, or None when unset."""
+
+    return entries[0].model if entries else None
+
+
+def single_model_pool(ref: str) -> tuple[ModelFallback, ...]:
+    """A one-entry pool for code that must build pool values directly."""
+
+    return (ModelFallback(model=ref),)
+
+
+# The ordered primary-model pools (MODEL and the tier overrides) share the
+# MODEL_FALLBACKS entry shape: each entry is one pool resource tried in order.
+type ModelPool = Annotated[
+    tuple[ModelFallback, ...],
+    BeforeValidator(parse_model_fallbacks),
+]
+"""A required, non-empty ordered pool of primary model resources."""
+
+type OptionalModelPool = Annotated[
+    tuple[ModelFallback, ...] | None,
+    BeforeValidator(parse_model_fallbacks),
+]
+"""An optional ordered pool of primary model resources (None = inherit)."""
+
+
+def _normalize_model_pool_value(
+    raw: str, *, key: str, preserve_empty_overrides: bool
+) -> str | None:
+    """Repair retired model refs inside one pool-form (JSON array) value.
+
+    Returns the value to write (which may be ``raw`` when nothing changed, or
+    ``""`` to clear the pool), or ``None`` when the key should be dropped.
+    """
+
+    try:
+        pool = decode_model_fallbacks(raw)
+    except ValueError:
+        return raw  # Settings reports the original validation error.
+    if pool is None:
+        return raw
+    retained: list[ModelFallback] = []
+    for entry in pool:
+        if is_retired_model_ref(entry.model):
+            continue
+        replacement = replace_retired_model_ref(entry.model)
+        retained.append(
+            entry
+            if replacement == entry.model
+            else entry.model_copy(update={"model": replacement})
+        )
+    if len(retained) == len(pool):
+        return raw
+    if retained:
+        return encode_model_pool(tuple(retained))
+    # Every entry retired: restore the pool to a safe shape.
+    if key == "MODEL":
+        return (
+            encode_model_pool((ModelFallback(model=DEFAULT_MODEL),))
+            if preserve_empty_overrides
+            else None
+        )
+    return "" if preserve_empty_overrides else None
+
+
 def normalize_retired_model_settings(
     values: Mapping[str, str], *, preserve_empty_overrides: bool
 ) -> dict[str, str]:
@@ -108,7 +180,17 @@ def normalize_retired_model_settings(
 
     normalized = dict(values)
     for key in ("MODEL", "MODEL_FABLE", "MODEL_OPUS", "MODEL_SONNET", "MODEL_HAIKU"):
-        if is_retired_model_ref(normalized.get(key, "")):
+        raw = normalized.get(key, "")
+        if isinstance(raw, str) and raw.lstrip().startswith("["):
+            repaired = _normalize_model_pool_value(
+                raw, key=key, preserve_empty_overrides=preserve_empty_overrides
+            )
+            if repaired is None:
+                normalized.pop(key, None)
+            else:
+                normalized[key] = repaired
+            continue
+        if is_retired_model_ref(raw):
             if preserve_empty_overrides:
                 normalized[key] = DEFAULT_MODEL if key == "MODEL" else ""
             else:
@@ -155,19 +237,19 @@ class ConfiguredChatModelRef:
 
 class ChatModelConfig(Protocol):
     @property
-    def model(self) -> str: ...
+    def model(self) -> tuple[ModelFallback, ...]: ...
 
     @property
-    def model_fable(self) -> str | None: ...
+    def model_fable(self) -> tuple[ModelFallback, ...] | None: ...
 
     @property
-    def model_opus(self) -> str | None: ...
+    def model_opus(self) -> tuple[ModelFallback, ...] | None: ...
 
     @property
-    def model_sonnet(self) -> str | None: ...
+    def model_sonnet(self) -> tuple[ModelFallback, ...] | None: ...
 
     @property
-    def model_haiku(self) -> str | None: ...
+    def model_haiku(self) -> tuple[ModelFallback, ...] | None: ...
 
     @property
     def model_fallbacks(self) -> tuple[ModelFallback, ...] | None: ...
@@ -199,21 +281,23 @@ def configured_chat_model_refs(
 ) -> tuple[ConfiguredChatModelRef, ...]:
     """Return unique configured chat provider/model refs."""
 
+    def pool_refs(
+        pool: tuple[ModelFallback, ...] | None,
+    ) -> tuple[str, ...]:
+        return tuple(entry.model for entry in pool) if pool else ()
+
     model_refs = dict.fromkeys(
         model_ref
         for model_ref in (
-            settings.model,
-            settings.model_fable,
-            settings.model_opus,
-            settings.model_sonnet,
-            settings.model_haiku,
-            *(
-                entry.model
-                for entry in (
-                    settings.model_fallbacks
-                    if settings.model_fallbacks is not None
-                    else ()
-                )
+            *pool_refs(settings.model),
+            *pool_refs(settings.model_fable),
+            *pool_refs(settings.model_opus),
+            *pool_refs(settings.model_sonnet),
+            *pool_refs(settings.model_haiku),
+            *pool_refs(
+                settings.model_fallbacks
+                if settings.model_fallbacks is not None
+                else ()
             ),
         )
         if model_ref is not None

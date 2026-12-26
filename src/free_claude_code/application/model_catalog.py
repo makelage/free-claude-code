@@ -95,7 +95,7 @@ def read_model_catalog(
                 key=order,
             )
         ),
-        default_model_id=models[settings.model].wire_slug,
+        default_model_id=models[settings.primary_model].wire_slug,
     )
 
 

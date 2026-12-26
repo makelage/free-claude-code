@@ -27,6 +27,7 @@ from free_claude_code.core.json_types import JsonObject, JsonValue
 from free_claude_code.core.reasoning import ReasoningCapability
 from free_claude_code.providers.gemini import GeminiProvider
 from free_claude_code.providers.open_router import OpenRouterProvider
+from free_claude_code.config.model_refs import single_model_pool
 from tests.api.model_fallback_support import (
     ControlledFallbackProvider,
     execution_failure,
@@ -300,7 +301,7 @@ async def test_classifier_mandatory_reasoning_still_returns_verdict(
                 {"model": "open_router/dynamic-route", "reasoning": fallback_effort}
             ],
         )
-        request = request.model_copy(update={"model": "nvidia_nim/primary"})
+        request = request.model_copy(update={"model": single_model_pool("nvidia_nim/primary")})
 
     async def upstream(**body: JsonValue) -> ClassifierStream:
         bodies.append(body)

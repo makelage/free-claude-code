@@ -22,6 +22,7 @@ from free_claude_code.runtime.codex_catalog import (
     CodexModelCatalogPublisher,
     write_codex_model_catalog,
 )
+from free_claude_code.config.model_refs import single_model_pool
 from tests.runtime.catalog_support import models_payload
 from tests.wire_payload import (
     array_payload,
@@ -66,7 +67,7 @@ class FakeRequestRuntime(RequestRuntimePort):
 
 
 def _runtime() -> FakeRequestRuntime:
-    settings = Settings().model_copy(update={"model": "nvidia_nim/configured"})
+    settings = Settings().model_copy(update={"model": single_model_pool("nvidia_nim/configured")})
     return FakeRequestRuntime(
         settings=settings,
         cached_infos=(
@@ -85,7 +86,7 @@ async def test_known_vision_survives_publication_and_browser_preparation(
     tmp_path: Path,
 ) -> None:
     runtime = FakeRequestRuntime(
-        settings=Settings().model_copy(update={"model": "nvidia_nim/configured"}),
+        settings=Settings().model_copy(update={"model": single_model_pool("nvidia_nim/configured")}),
         cached_infos=(
             ProviderModelInfo(
                 "open_router/vision",
@@ -177,7 +178,7 @@ async def test_code_picker_and_native_selection_use_the_same_advertised_efforts(
 @pytest.mark.asyncio
 async def test_non_reasoning_model_off_selection_is_available() -> None:
     runtime = FakeRequestRuntime(
-        settings=Settings().model_copy(update={"model": "nvidia_nim/configured"}),
+        settings=Settings().model_copy(update={"model": single_model_pool("nvidia_nim/configured")}),
         cached_infos=(
             ProviderModelInfo("open_router/text-only", supports_thinking=False),
         ),
@@ -240,7 +241,7 @@ def test_catalog_writer_cleans_temporary_file_after_replace_failure(
 @pytest.mark.asyncio
 async def test_catalog_refresh_preserves_selection_and_behavior_fingerprint() -> None:
     runtime = FakeRequestRuntime(
-        settings=Settings().model_copy(update={"model": "open_router/Zulu"}),
+        settings=Settings().model_copy(update={"model": single_model_pool("open_router/Zulu")}),
         cached_infos=(
             ProviderModelInfo("open_router/Zulu", context_window_tokens=32000),
         ),
@@ -273,7 +274,7 @@ def test_non_text_capabilities_retain_the_native_text_fallback(
     from free_claude_code.application.model_catalog import read_model_catalog
 
     snapshot = ModelCatalogSnapshot(
-        Settings().model_copy(update={"model": "open_router/model"}),
+        Settings().model_copy(update={"model": single_model_pool("open_router/model")}),
         (ProviderModelInfo("open_router/model", input_modalities=modalities),),
     )
     catalog = read_model_catalog(snapshot)

@@ -54,13 +54,12 @@ def merge_custom_provider(
                 "MODEL_FALLBACKS",
             ):
                 value = snapshot.process.get(key, target.get(key, ""))
-                if key == "MODEL_FALLBACKS":
-                    fallbacks = decode_model_fallbacks(value)
-                    if fallbacks is None:
-                        continue
-                    refs = tuple(entry.model for entry in fallbacks)
-                else:
-                    refs = (value,)
+                # All six values may be pool-form JSON arrays or legacy plain
+                # refs; decode_model_fallbacks handles both shapes.
+                fallbacks = decode_model_fallbacks(value)
+                if fallbacks is None:
+                    continue
+                refs = tuple(entry.model for entry in fallbacks)
                 if any(ref.strip().startswith(provider_id + "/") for ref in refs):
                     references.append(key)
             if len(references) > 0:

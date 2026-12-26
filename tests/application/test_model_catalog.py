@@ -40,7 +40,7 @@ def test_custom_display_names_sort_as_labels_without_changing_model_identity() -
     assert {model.provider_model_ref for model in catalog.models} == {
         info.model_id for info in infos
     }
-    assert catalog.default_model_id == settings.model
+    assert catalog.default_model_id == settings.primary_model
     assert (
         read_model_catalog(replace(snapshot, model_infos=tuple(reversed(infos))))
         == catalog

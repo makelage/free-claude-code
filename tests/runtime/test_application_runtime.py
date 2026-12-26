@@ -235,7 +235,7 @@ async def test_provider_apply_constructs_before_commit_then_publishes(
 
     assert factory.events == ["construct:nvidia_nim/new", "commit"]
     assert manager.current_generation_id == 2
-    assert manager.current_settings().model == "nvidia_nim/new"
+    assert manager.current_settings().primary_model == "nvidia_nim/new"
     assert result["restart"] == {
         "required": False,
         "automatic": False,
@@ -272,7 +272,7 @@ async def test_candidate_failure_never_commits_and_preserves_current(
 
     commit.assert_not_called()
     assert manager.current_generation_id == 1
-    assert manager.current_settings().model == "nvidia_nim/old"
+    assert manager.current_settings().primary_model == "nvidia_nim/old"
     await manager.close()
 
 

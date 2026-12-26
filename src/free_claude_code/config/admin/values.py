@@ -24,6 +24,38 @@ _CREDENTIAL_KEYS = frozenset(
     if provider.credential_env not in (None, "")
 )
 
+# The primary-model resource pools share MODEL_FALLBACKS' JSON entry form.
+_MODEL_POOL_KEYS = frozenset(
+    {
+        "MODEL",
+        "MODEL_FABLE",
+        "MODEL_OPUS",
+        "MODEL_SONNET",
+        "MODEL_HAIKU",
+    }
+)
+
+
+def _encode_model_entries(value: object) -> str | None:
+    """Encode one model entry pool for sparse dotenv persistence."""
+
+    if not is_list_or_tuple(value):
+        return None
+    return (
+        json.dumps(
+            [
+                item.model_dump(mode="json")
+                if isinstance(item, ModelFallback)
+                else item
+                for item in value
+            ],
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        if len(value) > 0
+        else None
+    )
+
 
 def normalize_for_env(value: object, *, key: str | None = None) -> str | None:
     """Normalize a submitted Admin value for sparse dotenv persistence."""
@@ -32,21 +64,11 @@ def normalize_for_env(value: object, *, key: str | None = None) -> str | None:
         return None
     if key in _CREDENTIAL_KEYS and is_list_or_tuple(value):
         return encode_api_keys(normalize_api_keys(value))
-    if key == "MODEL_FALLBACKS" and is_list_or_tuple(value):
-        return (
-            json.dumps(
-                [
-                    item.model_dump(mode="json")
-                    if isinstance(item, ModelFallback)
-                    else item
-                    for item in value
-                ],
-                ensure_ascii=False,
-                separators=(",", ":"),
-            )
-            if len(value) > 0
-            else None
-        )
+    if key in _MODEL_POOL_KEYS or key == "MODEL_FALLBACKS":
+        if is_list_or_tuple(value):
+            return _encode_model_entries(value)
+        if isinstance(value, str):
+            return value.strip() or None
     if isinstance(value, bool):
         return "true" if value else "false"
     return str(value).strip()

@@ -41,17 +41,16 @@ def test_model_routing_pairs_five_models_with_effort_and_defaults(
         effort_key = (
             "REASONING_POLICY" if route == "Default" else f"REASONING_{route.upper()}"
         )
-        model = group.locator(f"#field-{model_key}")
+        model = group.locator(f'.field[data-key="{model_key}"] .model-list-editor')
         effort = group.locator(f"#field-{effort_key}")
         expect(model).to_be_visible()
         expect(effort).to_have_value("client" if route == "Default" else "inherit")
         if route != "Default":
-            expect(model).to_have_value("None")
+            # An empty tier pool inherits the Default Model Pool.
+            expect(group.locator(f"#field-{model_key}")).to_have_value("")
             expect(effort).to_be_enabled()
         model_box, effort_box = model.bounding_box(), effort.bounding_box()
         assert model_box is not None and effort_box is not None
-        assert abs(model_box["width"] - effort_box["width"]) <= 1
-        assert abs(model_box["height"] - effort_box["height"]) <= 1
         assert abs(model_box["y"] - effort_box["y"]) <= 1
         assert model_box["x"] < effort_box["x"]
         assert model_box["y"] > previous_bottom
@@ -69,10 +68,12 @@ def test_model_routing_saves_independent_model_and_effort_choices(
     open_models(page, admin_base_url)
     select_value(page.locator("#field-REASONING_POLICY"), "medium")
     opus = page.get_by_role("group", name="Opus model and effort", exact=True)
-    expect(opus.locator("#field-MODEL_OPUS")).to_have_value("None")
+    expect(opus.locator("#field-MODEL_OPUS")).to_have_value("")
     select_value(opus.locator("#field-REASONING_OPUS"), "high")
     sonnet = page.get_by_role("group", name="Sonnet model and effort", exact=True)
-    sonnet.locator("#field-MODEL_SONNET").fill("open_router/vendor/model-b")
+    sonnet.locator("#field-MODEL_SONNET-add").fill("open_router/vendor/model-b")
+    select_value(sonnet.locator("#field-MODEL_SONNET-effort"), "low")
+    sonnet.get_by_role("button", name="Add pool model", exact=True).click()
     select_value(sonnet.locator("#field-REASONING_SONNET"), "low")
     fallback = page.locator('.field[data-key="MODEL_FALLBACKS"]')
     fallback.locator("#field-MODEL_FALLBACKS-add").fill("open_router/vendor/model-a")
@@ -86,7 +87,9 @@ def test_model_routing_saves_independent_model_and_effort_choices(
     assert values["REASONING_POLICY"] == "medium"
     assert values["REASONING_OPUS"] == "high"
     assert "MODEL_OPUS" not in values
-    assert values["MODEL_SONNET"] == "open_router/vendor/model-b"
+    assert load_json_value(string_payload(values["MODEL_SONNET"])) == [
+        {"model": "open_router/vendor/model-b", "reasoning": "low", "api_key_number": 1}
+    ]
     assert values["REASONING_SONNET"] == "low"
     assert load_json_value(string_payload(values["MODEL_FALLBACKS"])) == [
         {"model": "open_router/vendor/model-a", "reasoning": "off", "api_key_number": 1}
@@ -95,11 +98,11 @@ def test_model_routing_saves_independent_model_and_effort_choices(
     assert_page_loaded(page.reload())
     expect(page.locator("#messageArea")).to_have_text("")
     expect(page.locator("#field-REASONING_POLICY")).to_have_value("medium")
-    expect(opus.locator("#field-MODEL_OPUS")).to_have_value("None")
+    expect(opus.locator("#field-MODEL_OPUS")).to_have_value("")
     expect(opus.locator("#field-REASONING_OPUS")).to_have_value("high")
-    expect(sonnet.locator("#field-MODEL_SONNET")).to_have_value(
-        "open_router/vendor/model-b"
-    )
+    assert load_json_value(sonnet.locator("#field-MODEL_SONNET").input_value()) == [
+        {"model": "open_router/vendor/model-b", "reasoning": "low", "api_key_number": 1}
+    ]
     expect(sonnet.locator("#field-REASONING_SONNET")).to_have_value("low")
     assert fallbacks(fallback) == [
         {"model": "open_router/vendor/model-a", "reasoning": "off", "api_key_number": 1}

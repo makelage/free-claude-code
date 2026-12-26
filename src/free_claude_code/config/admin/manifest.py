@@ -80,38 +80,60 @@ SECTIONS: tuple[ConfigSectionSpec, ...] = (
 _NON_PROVIDER_FIELDS: tuple[ConfigFieldSpec, ...] = (
     ConfigFieldSpec(
         "MODEL",
-        "Default Model",
+        "Default Model Pool",
         "models",
-        "model",
-        description="Provider/model used when no tier-specific override applies.",
+        "model_list",
+        options=_reasoning_options(FALLBACK_REASONING_PREFERENCES),
+        description=(
+            "Ordered resource pool tried one by one when the default model is "
+            "requested: the first entry is the primary route, each later entry "
+            "is tried in order on a retryable failure, then Fallback Models. "
+            "Select one or more provider/models."
+        ),
     ),
     ConfigFieldSpec(
         "MODEL_FABLE",
-        "Fable Override",
+        "Fable Override Pool",
         "models",
-        "optional_model",
-        description="Select None to use the Default Model for Fable requests.",
+        "model_list",
+        options=_reasoning_options(FALLBACK_REASONING_PREFERENCES),
+        description=(
+            "Optional pool for Fable requests, tried in order. Leave empty to "
+            "use the Default Model Pool."
+        ),
     ),
     ConfigFieldSpec(
         "MODEL_OPUS",
-        "Opus Override",
+        "Opus Override Pool",
         "models",
-        "optional_model",
-        description="Select None to use the Default Model for Opus requests.",
+        "model_list",
+        options=_reasoning_options(FALLBACK_REASONING_PREFERENCES),
+        description=(
+            "Optional pool for Opus requests, tried in order. Leave empty to "
+            "use the Default Model Pool."
+        ),
     ),
     ConfigFieldSpec(
         "MODEL_SONNET",
-        "Sonnet Override",
+        "Sonnet Override Pool",
         "models",
-        "optional_model",
-        description="Select None to use the Default Model for Sonnet requests.",
+        "model_list",
+        options=_reasoning_options(FALLBACK_REASONING_PREFERENCES),
+        description=(
+            "Optional pool for Sonnet requests, tried in order. Leave empty to "
+            "use the Default Model Pool."
+        ),
     ),
     ConfigFieldSpec(
         "MODEL_HAIKU",
-        "Haiku Override",
+        "Haiku Override Pool",
         "models",
-        "optional_model",
-        description="Select None to use the Default Model for Haiku requests.",
+        "model_list",
+        options=_reasoning_options(FALLBACK_REASONING_PREFERENCES),
+        description=(
+            "Optional pool for Haiku requests, tried in order. Leave empty to "
+            "use the Default Model Pool."
+        ),
     ),
     ConfigFieldSpec(
         "MODEL_FALLBACKS",

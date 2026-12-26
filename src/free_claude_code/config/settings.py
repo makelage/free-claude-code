@@ -11,6 +11,7 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    ValidationInfo,
     SerializerFunctionWrapHandler,
     StringConstraints,
     WrapSerializer,
@@ -27,7 +28,12 @@ from .constants import (
     PROVIDER_MAX_ATTEMPTS_DEFAULT,
 )
 from .custom_providers import CustomProviderDefinition, decode_custom_providers
-from .model_refs import ModelFallback, ModelFallbacks
+from .model_refs import (
+    ModelFallback,
+    ModelFallbacks,
+    ModelPool,
+    OptionalModelPool,
+)
 from .provider_catalog import (
     PROVIDER_CATALOG,
     SUPPORTED_PROVIDER_IDS,
@@ -246,13 +252,13 @@ class Settings(BaseModel):
                         keys = self.providers[provider_id].api_keys
                     else:
                         raise ValueError(
-                            f"MODEL_FALLBACKS: {provider_id} has no API key list."
+                            f"{field.upper()}: {provider_id} has no API key list."
                         )
                     if ref.api_key_number > len(keys):
                         raise ValueError(
-                            f"MODEL_FALLBACKS: {ref.model} selects Key "
+                            f"{field.upper()}: {ref.model} selects Key "
                             f"{ref.api_key_number}, but only {len(keys)} keys are "
-                            "configured. Update the fallback selection first."
+                            "configured. Update the selection first."
                         )
         return self
 
@@ -269,31 +275,43 @@ class Settings(BaseModel):
     )
 
     # ==================== Model ====================
-    # All Claude model requests are mapped to this single model (fallback)
-    # Format: provider_type/model/name
-    model: NonEmptyString = Field(
-        default=DEFAULT_MODEL,
+    # Ordered resource pools of provider/models (fallback). The first entry is
+    # the primary route; when the logical model is called, pool entries are
+    # tried one by one (first entry first), continuing to MODEL_FALLBACKS
+    # only after every pool entry fails.
+    # Entry format: provider_type/model/name, with optional per-entry
+    # reasoning effort and API key number. Legacy single-ref strings keep
+    # working as one-entry pools.
+    model: ModelPool = Field(
+        default=(ModelFallback(model=DEFAULT_MODEL),),
         validation_alias="MODEL",
     )
 
-    # Per-model overrides (optional, use MODEL when unset)
-    # Each can use a different provider
-    model_fable: OptionalNonEmptyString = Field(
+    # Per-model override pools (optional, each entry tried in order; a pool
+    # with no entries falls back to the MODEL pool). Each can use a
+    # different provider
+    model_fable: OptionalModelPool = Field(
         default=None, validation_alias="MODEL_FABLE"
     )
-    model_opus: OptionalNonEmptyString = Field(
+    model_opus: OptionalModelPool = Field(
         default=None, validation_alias="MODEL_OPUS"
     )
-    model_sonnet: OptionalNonEmptyString = Field(
+    model_sonnet: OptionalModelPool = Field(
         default=None, validation_alias="MODEL_SONNET"
     )
-    model_haiku: OptionalNonEmptyString = Field(
+    model_haiku: OptionalModelPool = Field(
         default=None, validation_alias="MODEL_HAIKU"
     )
     model_fallbacks: ModelFallbacks = Field(
         default=None,
         validation_alias="MODEL_FALLBACKS",
     )
+
+    @property
+    def primary_model(self) -> str:
+        """The MODEL pool's first entry, i.e. the primary route ref."""
+
+        return self.model[0].model
 
     # ==================== Provider Rate Limiting ====================
     provider_rate_limit: int = Field(
@@ -519,10 +537,26 @@ class Settings(BaseModel):
         "model", "model_fable", "model_opus", "model_sonnet", "model_haiku"
     )
     @classmethod
-    def validate_model_format(cls, v: str | None) -> str | None:
+    def validate_model_format(
+        cls,
+        v: tuple[ModelFallback, ...] | None,
+        info: ValidationInfo,
+    ) -> tuple[ModelFallback, ...] | None:
         if v is None:
+            if info.field_name == "model":
+                raise ValueError(
+                    "MODEL must select at least one provider/model pool entry."
+                )
             return None
-        return _validate_model_ref(v)
+        refs = tuple((entry.model, entry.api_key_number) for entry in v)
+        if len(refs) != len(set(refs)):
+            raise ValueError(
+                f"{info.field_name.upper()} must not contain duplicate "
+                "model/key pairs."
+            )
+        for ref in refs:
+            _validate_model_ref(ref[0])
+        return v
 
     @field_validator("model_fallbacks")
     @classmethod

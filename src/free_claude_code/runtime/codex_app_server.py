@@ -661,7 +661,7 @@ class CodexHarnessFactory:
         settings = self._runtime.current_settings()
         catalog = read_model_catalog(self._runtime, settings)
         return CodeCatalog(
-            settings.model,
+            settings.primary_model,
             tuple(
                 _model_option(model) for model in project_codex_models(catalog.models)
             ),

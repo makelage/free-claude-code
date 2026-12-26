@@ -51,7 +51,7 @@ class TrackingFactory:
         admission_registry: ProviderAdmissionRegistry,
         history_cache: object = None,
     ) -> ProviderRuntime:
-        self.events.append(f"construct:{settings.model}")
+        self.events.append(f"construct:{settings.primary_model}")
         if self.fail:
             raise RuntimeError("candidate failed")
         runtime = TrackingRuntime(settings, admission_registry)
@@ -121,7 +121,7 @@ def prepared_update(
     pending_fields: tuple[str, ...] = (),
 ) -> PreparedAdminUpdate:
     return PreparedAdminUpdate(
-        target_values={"MODEL": settings.model},
+        target_values={"MODEL": settings.model[0].model},
         settings=settings,
         errors=(),
         pending_fields=pending_fields,
