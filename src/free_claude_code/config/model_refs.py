@@ -164,7 +164,7 @@ def _normalize_model_pool_value(
     if retained:
         return encode_model_pool(tuple(retained))
     # Every entry retired: restore the pool to a safe shape.
-    if key == "MODEL":
+    if key == "POOL_MODEL":
         return (
             encode_model_pool((ModelFallback(model=DEFAULT_MODEL),))
             if preserve_empty_overrides
@@ -179,7 +179,7 @@ def normalize_retired_model_settings(
     """Repair one source without changing its precedence or unrelated validation."""
 
     normalized = dict(values)
-    for key in ("MODEL", "MODEL_FABLE", "MODEL_OPUS", "MODEL_SONNET", "MODEL_HAIKU"):
+    for key in ("POOL_MODEL", "POOL_MODEL_FABLE", "POOL_MODEL_OPUS", "POOL_MODEL_SONNET", "POOL_MODEL_HAIKU"):
         raw = normalized.get(key, "")
         if isinstance(raw, str) and raw.lstrip().startswith("["):
             repaired = _normalize_model_pool_value(
@@ -192,7 +192,7 @@ def normalize_retired_model_settings(
             continue
         if is_retired_model_ref(raw):
             if preserve_empty_overrides:
-                normalized[key] = DEFAULT_MODEL if key == "MODEL" else ""
+                normalized[key] = DEFAULT_MODEL if key == "POOL_MODEL" else ""
             else:
                 del normalized[key]
         elif key in normalized:

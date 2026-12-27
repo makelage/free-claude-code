@@ -79,7 +79,7 @@ SECTIONS: tuple[ConfigSectionSpec, ...] = (
 
 _NON_PROVIDER_FIELDS: tuple[ConfigFieldSpec, ...] = (
     ConfigFieldSpec(
-        "MODEL",
+        "POOL_MODEL",
         "Default Model Pool",
         "models",
         "model_list",
@@ -92,7 +92,7 @@ _NON_PROVIDER_FIELDS: tuple[ConfigFieldSpec, ...] = (
         ),
     ),
     ConfigFieldSpec(
-        "MODEL_FABLE",
+        "POOL_MODEL_FABLE",
         "Fable Override Pool",
         "models",
         "model_list",
@@ -103,7 +103,7 @@ _NON_PROVIDER_FIELDS: tuple[ConfigFieldSpec, ...] = (
         ),
     ),
     ConfigFieldSpec(
-        "MODEL_OPUS",
+        "POOL_MODEL_OPUS",
         "Opus Override Pool",
         "models",
         "model_list",
@@ -114,7 +114,7 @@ _NON_PROVIDER_FIELDS: tuple[ConfigFieldSpec, ...] = (
         ),
     ),
     ConfigFieldSpec(
-        "MODEL_SONNET",
+        "POOL_MODEL_SONNET",
         "Sonnet Override Pool",
         "models",
         "model_list",
@@ -125,7 +125,7 @@ _NON_PROVIDER_FIELDS: tuple[ConfigFieldSpec, ...] = (
         ),
     ),
     ConfigFieldSpec(
-        "MODEL_HAIKU",
+        "POOL_MODEL_HAIKU",
         "Haiku Override Pool",
         "models",
         "model_list",

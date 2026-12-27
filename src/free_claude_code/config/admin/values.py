@@ -27,11 +27,11 @@ _CREDENTIAL_KEYS = frozenset(
 # The primary-model resource pools share MODEL_FALLBACKS' JSON entry form.
 _MODEL_POOL_KEYS = frozenset(
     {
-        "MODEL",
-        "MODEL_FABLE",
-        "MODEL_OPUS",
-        "MODEL_SONNET",
-        "MODEL_HAIKU",
+        "POOL_MODEL",
+        "POOL_MODEL_FABLE",
+        "POOL_MODEL_OPUS",
+        "POOL_MODEL_SONNET",
+        "POOL_MODEL_HAIKU",
     }
 )
 

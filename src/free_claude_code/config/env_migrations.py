@@ -113,11 +113,11 @@ OPENCODE_ZEN_MODEL_REF_MIGRATIONS = tuple(
         value_prefix_map=(("opencode/", "opencode_zen/"),),
     )
     for key in (
-        "MODEL",
-        "MODEL_FABLE",
-        "MODEL_OPUS",
-        "MODEL_SONNET",
-        "MODEL_HAIKU",
+        "POOL_MODEL",
+        "POOL_MODEL_FABLE",
+        "POOL_MODEL_OPUS",
+        "POOL_MODEL_SONNET",
+        "POOL_MODEL_HAIKU",
         OPENCODE_ZEN_SMOKE_MODEL_ENV,
     )
 )

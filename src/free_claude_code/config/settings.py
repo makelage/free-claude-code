@@ -285,23 +285,23 @@ class Settings(BaseModel):
     # working as one-entry pools.
     model: ModelPool = Field(
         default=(ModelFallback(model=DEFAULT_MODEL),),
-        validation_alias="MODEL",
+        validation_alias="POOL_MODEL",
     )
 
     # Per-model override pools (optional, each entry tried in order; a pool
     # with no entries falls back to the MODEL pool). Each can use a
     # different provider
     model_fable: OptionalModelPool = Field(
-        default=None, validation_alias="MODEL_FABLE"
+        default=None, validation_alias="POOL_MODEL_FABLE"
     )
     model_opus: OptionalModelPool = Field(
-        default=None, validation_alias="MODEL_OPUS"
+        default=None, validation_alias="POOL_MODEL_OPUS"
     )
     model_sonnet: OptionalModelPool = Field(
-        default=None, validation_alias="MODEL_SONNET"
+        default=None, validation_alias="POOL_MODEL_SONNET"
     )
     model_haiku: OptionalModelPool = Field(
-        default=None, validation_alias="MODEL_HAIKU"
+        default=None, validation_alias="POOL_MODEL_HAIKU"
     )
     model_fallbacks: ModelFallbacks = Field(
         default=None,

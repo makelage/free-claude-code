@@ -906,11 +906,11 @@ function renderSections(sections, fields) {
 function renderModelRoutes(grid, fields) {
   const fieldsByKey = new Map(fields.map((field) => [field.key, field]));
   const routes = [
-    ["Default", "MODEL", "REASONING_POLICY"],
-    ["Fable", "MODEL_FABLE", "REASONING_FABLE"],
-    ["Opus", "MODEL_OPUS", "REASONING_OPUS"],
-    ["Sonnet", "MODEL_SONNET", "REASONING_SONNET"],
-    ["Haiku", "MODEL_HAIKU", "REASONING_HAIKU"],
+    ["Default", "POOL_MODEL", "REASONING_POLICY"],
+    ["Fable", "POOL_MODEL_FABLE", "REASONING_FABLE"],
+    ["Opus", "POOL_MODEL_OPUS", "REASONING_OPUS"],
+    ["Sonnet", "POOL_MODEL_SONNET", "REASONING_SONNET"],
+    ["Haiku", "POOL_MODEL_HAIKU", "REASONING_HAIKU"],
   ];
   for (const [name, modelKey, effortKey] of routes) {
     const row = document.createElement("div");
