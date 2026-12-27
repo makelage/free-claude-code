@@ -105,10 +105,10 @@ def test_retired_direct_ids_route_to_default_before_family_aliases(
 ) -> None:
     settings = Settings(
         MODEL="groq/default",
-        MODEL_OPUS="deepseek/opus",
-        MODEL_SONNET="deepseek/sonnet",
-        MODEL_HAIKU="deepseek/haiku",
-        MODEL_FABLE="deepseek/fable",
+        POOL_MODEL_OPUS="deepseek/opus",
+        POOL_MODEL_SONNET="deepseek/sonnet",
+        POOL_MODEL_HAIKU="deepseek/haiku",
+        POOL_MODEL_FABLE="deepseek/fable",
         MODEL_FALLBACKS=(
             ModelFallback(model="groq/default"),
             ModelFallback(model="groq/backup"),
@@ -492,7 +492,7 @@ def test_model_router_appends_global_fallbacks_and_skips_only_primary(
 def test_fallback_effort_does_not_change_primary_identity(requested: str) -> None:
     settings = Settings(
         MODEL="nvidia_nim/primary",
-        MODEL_OPUS="nvidia_nim/primary",
+        POOL_MODEL_OPUS="nvidia_nim/primary",
         MODEL_FALLBACKS=[
             {"model": "nvidia_nim/primary", "reasoning": "off"},
             {"model": "groq/backup", "reasoning": "low"},
@@ -512,7 +512,7 @@ def test_same_model_fallbacks_keep_alternate_keys_and_their_efforts(
     settings = settings_from_env(
         {
             "MODEL": "groq/primary",
-            "MODEL_OPUS": "groq/primary",
+            "POOL_MODEL_OPUS": "groq/primary",
             "GROQ_API_KEY": ["synthetic-first", "synthetic-second", "synthetic-third"],
             "MODEL_FALLBACKS": [
                 {"model": "groq/primary", "reasoning": "off", "api_key_number": 1},

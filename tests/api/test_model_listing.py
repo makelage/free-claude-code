@@ -36,10 +36,10 @@ def _settings(
     return settings_from_env(
         {
             "MODEL": model,
-            "MODEL_FABLE": model_fable,
-            "MODEL_OPUS": model_opus,
-            "MODEL_SONNET": None,
-            "MODEL_HAIKU": model_haiku,
+            "POOL_MODEL_FABLE": model_fable,
+            "POOL_MODEL_OPUS": model_opus,
+            "POOL_MODEL_SONNET": None,
+            "POOL_MODEL_HAIKU": model_haiku,
             "MODEL_FALLBACKS": model_fallbacks,
             "PROXY_AUTH_ENABLED": False,
             "ANTHROPIC_AUTH_TOKEN": "freecc",

@@ -68,11 +68,11 @@ def test_model_routing_saves_independent_model_and_effort_choices(
     open_models(page, admin_base_url)
     select_value(page.locator("#field-REASONING_POLICY"), "medium")
     opus = page.get_by_role("group", name="Opus model and effort", exact=True)
-    expect(opus.locator("#field-MODEL_OPUS")).to_have_value("")
+    expect(opus.locator("#field-POOL_MODEL_OPUS")).to_have_value("")
     select_value(opus.locator("#field-REASONING_OPUS"), "high")
     sonnet = page.get_by_role("group", name="Sonnet model and effort", exact=True)
-    sonnet.locator("#field-MODEL_SONNET-add").fill("open_router/vendor/model-b")
-    select_value(sonnet.locator("#field-MODEL_SONNET-effort"), "low")
+    sonnet.locator("#field-POOL_MODEL_SONNET-add").fill("open_router/vendor/model-b")
+    select_value(sonnet.locator("#field-POOL_MODEL_SONNET-effort"), "low")
     sonnet.get_by_role("button", name="Add pool model", exact=True).click()
     select_value(sonnet.locator("#field-REASONING_SONNET"), "low")
     fallback = page.locator('.field[data-key="MODEL_FALLBACKS"]')
@@ -86,8 +86,8 @@ def test_model_routing_saves_independent_model_and_effort_choices(
     values = object_payload(payload["values"])
     assert values["REASONING_POLICY"] == "medium"
     assert values["REASONING_OPUS"] == "high"
-    assert "MODEL_OPUS" not in values
-    assert load_json_value(string_payload(values["MODEL_SONNET"])) == [
+    assert "POOL_MODEL_OPUS" not in values
+    assert load_json_value(string_payload(values["POOL_MODEL_SONNET"])) == [
         {"model": "open_router/vendor/model-b", "reasoning": "low", "api_key_number": 1}
     ]
     assert values["REASONING_SONNET"] == "low"
@@ -98,9 +98,9 @@ def test_model_routing_saves_independent_model_and_effort_choices(
     assert_page_loaded(page.reload())
     expect(page.locator("#messageArea")).to_have_text("")
     expect(page.locator("#field-REASONING_POLICY")).to_have_value("medium")
-    expect(opus.locator("#field-MODEL_OPUS")).to_have_value("")
+    expect(opus.locator("#field-POOL_MODEL_OPUS")).to_have_value("")
     expect(opus.locator("#field-REASONING_OPUS")).to_have_value("high")
-    assert load_json_value(sonnet.locator("#field-MODEL_SONNET").input_value()) == [
+    assert load_json_value(sonnet.locator("#field-POOL_MODEL_SONNET").input_value()) == [
         {"model": "open_router/vendor/model-b", "reasoning": "low", "api_key_number": 1}
     ]
     expect(sonnet.locator("#field-REASONING_SONNET")).to_have_value("low")
@@ -114,7 +114,7 @@ def test_model_routing_saves_independent_model_and_effort_choices(
     "admin_base_url",
     [
         {
-            "MODEL_OPUS": "groq/locked-model",
+            "POOL_MODEL_OPUS": "groq/locked-model",
             "REASONING_SONNET": "off",
             "REASONING_POLICY": "client",
         }
@@ -128,10 +128,10 @@ def test_process_owned_route_controls_lock_independently(
     expect(page.locator("#field-REASONING_POLICY")).to_have_value("client")
     expect(page.locator("#field-REASONING_POLICY")).to_be_disabled()
     opus = page.get_by_role("group", name="Opus model and effort", exact=True)
-    expect(opus.locator("#field-MODEL_OPUS")).to_be_disabled()
+    expect(opus.locator("#field-POOL_MODEL_OPUS")).to_be_disabled()
     expect(opus.locator("#field-REASONING_OPUS")).to_be_enabled()
     sonnet = page.get_by_role("group", name="Sonnet model and effort", exact=True)
-    expect(sonnet.locator("#field-MODEL_SONNET")).to_be_enabled()
+    expect(sonnet.locator("#field-POOL_MODEL_SONNET")).to_be_enabled()
     expect(sonnet.locator("#field-REASONING_SONNET")).to_be_disabled()
 
 
@@ -363,7 +363,7 @@ def test_fallback_drag_and_keyboard_reordering_save_model_effort_pairs(
     handle.press("ArrowDown")
     handle.press("ArrowDown")  # The last row stays in place.
     assert fallbacks(editor) == [entries[1], entries[2], entries[3], entries[0]]
-    expect(page.locator("#field-MODEL_SONNET")).to_have_value("None")
+    expect(page.locator("#field-POOL_MODEL_SONNET")).to_have_value("None")
     with page.expect_response("**/admin/api/config/apply") as saved:
         page.locator("#applyButton").click()
     assert saved.value.json()["applied"] is True
@@ -597,7 +597,7 @@ def test_model_suggestions_keep_server_order_after_provider_check_and_late_respo
     ):
         open_models(page, admin_base_url)
         page.wait_for_function("!state.startupRequest && !state.startupTimer").dispose()
-        field = page.locator('.field[data-key="MODEL_SONNET"]')
+        field = page.locator('.field[data-key="POOL_MODEL_SONNET"]')
         field.locator("input").fill("")
         expect(field.get_by_role("option")).to_have_text(["None", *models])
         field.locator("input").fill("open_router/custom-unsaved")
@@ -618,7 +618,7 @@ def test_model_suggestions_keep_server_order_after_provider_check_and_late_respo
         field.locator("input").fill("")
         expect(field.get_by_role("option")).to_have_text(["None", *models])
         field.locator("input").press("Escape")
-        optional = page.locator('.field[data-key="MODEL_OPUS"]')
+        optional = page.locator('.field[data-key="POOL_MODEL_OPUS"]')
         optional.locator("input").fill("")
         expect(optional.get_by_role("option")).to_have_text(["None", *models])
 

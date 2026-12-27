@@ -40,10 +40,10 @@ def test_mixed_provider_model_mapping_when_configured(
     sources = {provider_model.source for provider_model in models}
     assert sources <= {
         "MODEL",
-        "MODEL_FABLE",
-        "MODEL_OPUS",
-        "MODEL_SONNET",
-        "MODEL_HAIKU",
+        "POOL_MODEL_FABLE",
+        "POOL_MODEL_OPUS",
+        "POOL_MODEL_SONNET",
+        "POOL_MODEL_HAIKU",
     }
     assert len(providers) >= 2
 

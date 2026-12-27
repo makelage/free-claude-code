@@ -218,7 +218,7 @@ def test_modal_save_applies_only_its_changes_and_preserves_other_page_edits(
             ),
         )
     assert_page_loaded(page.goto(f"{admin_base_url}/admin/model_config"))
-    model = page.locator("#field-MODEL_SONNET")
+    model = page.locator("#field-POOL_MODEL_SONNET")
     model.fill("open_router/pending-model")
     page.get_by_role("button", name="Providers", exact=True).click()
     dialog = open_provider(page, "nvidia_nim")

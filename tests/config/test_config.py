@@ -57,7 +57,7 @@ def test_default_claude_aliases_use_hosted_nvidia_model() -> None:
 @pytest.mark.parametrize("retired", [_SUPER_REF, _ULTRA_REF])
 @pytest.mark.parametrize("source", [ConfigSource.MANAGED, ConfigSource.PROCESS])
 @pytest.mark.parametrize(
-    "key", ["MODEL", "MODEL_FABLE", "MODEL_OPUS", "MODEL_SONNET", "MODEL_HAIKU"]
+    "key", ["MODEL", "POOL_MODEL_FABLE", "POOL_MODEL_OPUS", "POOL_MODEL_SONNET", "POOL_MODEL_HAIKU"]
 )
 def test_nvidia_migration_preserves_explicit_selection_and_source(
     source: ConfigSource, key: str, retired: str
@@ -192,7 +192,7 @@ def test_model_repairs_leave_unaffected_fallback_text_unchanged() -> None:
 def test_super_migration_leaves_other_endpoints_unchanged(model: str) -> None:
     values = {
         "MODEL": model,
-        "MODEL_OPUS": model,
+        "POOL_MODEL_OPUS": model,
         "MODEL_FALLBACKS": json.dumps(
             [{"model": model, "reasoning": "inherit", "api_key_number": 1}],
             separators=(",", ":"),
@@ -270,23 +270,23 @@ def test_retirement_preserves_effective_default_order_and_process_environment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv("MODEL", raising=False)
-    monkeypatch.setenv("MODEL_OPUS", "github_models/opus")
+    monkeypatch.setenv("POOL_MODEL_OPUS", "github_models/opus")
     snapshot = compose_settings_snapshot(
         {
             "MODEL": "groq/default",
-            "MODEL_OPUS": "groq/managed-tier",
+            "POOL_MODEL_OPUS": "groq/managed-tier",
             "MODEL_FALLBACKS": "groq/first, github_models/old, deepseek/last",
         },
         dict(loader.os.environ),
     )
     assert snapshot.settings.primary_model == "groq/default"
     assert snapshot.settings.model_opus is None
-    assert snapshot.sources["MODEL_OPUS"] is ConfigSource.PROCESS
+    assert snapshot.sources["POOL_MODEL_OPUS"] is ConfigSource.PROCESS
     assert snapshot.settings.model_fallbacks == (
         ModelFallback(model="groq/first"),
         ModelFallback(model="deepseek/last"),
     )
-    assert loader.os.environ["MODEL_OPUS"] == "github_models/opus"
+    assert loader.os.environ["POOL_MODEL_OPUS"] == "github_models/opus"
 
 
 @pytest.mark.parametrize(
@@ -407,7 +407,7 @@ def test_process_values_are_parsed_at_the_loader_boundary(
     [
         "GROQ_API_KEY",
         "OPENROUTER_PROXY",
-        "MODEL_OPUS",
+        "POOL_MODEL_OPUS",
         "TELEGRAM_BOT_TOKEN",
         "ALLOWED_DIR",
     ],
@@ -628,7 +628,7 @@ def test_optional_strings_share_one_normalization_rule() -> None:
         {
             "GROQ_API_KEY": "  key  ",
             "OPENROUTER_PROXY": " ",
-            "MODEL_OPUS": "",
+            "POOL_MODEL_OPUS": "",
             "ALLOWED_DIR": None,
         }
     )
@@ -701,7 +701,7 @@ def test_model_validation_and_routing() -> None:
 
 @pytest.mark.parametrize(
     "field",
-    ["MODEL", "MODEL_FABLE", "MODEL_OPUS", "MODEL_SONNET", "MODEL_HAIKU"],
+    ["MODEL", "POOL_MODEL_FABLE", "POOL_MODEL_OPUS", "POOL_MODEL_SONNET", "POOL_MODEL_HAIKU"],
 )
 def test_model_settings_reject_empty_model_suffix(field: str) -> None:
     with pytest.raises(ValidationError, match="model suffix"):

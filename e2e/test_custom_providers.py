@@ -73,7 +73,7 @@ def test_custom_provider_sorting_selection_and_blocked_removal(
         ["Alpha gateway", "Zulu gateway"]
     )
     page.get_by_role("button", name="Model Config", exact=True).click()
-    model = page.locator("#field-MODEL_HAIKU")
+    model = page.locator("#field-POOL_MODEL_HAIKU")
     model.fill("Alpha gateway")
     page.get_by_role("option", name="Alpha gateway/org/model-one", exact=True).click()
     expect(model).to_have_value(f"{selected}/org/model-one")

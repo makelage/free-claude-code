@@ -43,7 +43,7 @@ def test_nvidia_migration_persists_once_preserving_other_settings(
     managed.parent.mkdir(parents=True)
     new = "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b"
     _ = managed.write_text(
-        schema + f"MODEL={old}\nMODEL_OPUS={old}\nMODEL_SONNET=groq/other\n"
+        schema + f"MODEL={old}\nPOOL_MODEL_OPUS={old}\nPOOL_MODEL_SONNET=groq/other\n"
         f"MODEL_FALLBACKS={old},groq/backup\nREASONING_OPUS=off\n"
         "NVIDIA_NIM_API_KEY=keep-secret\nUNKNOWN_PRIVATE=keep-unknown\n",
         encoding="utf-8",
@@ -51,8 +51,8 @@ def test_nvidia_migration_persists_once_preserving_other_settings(
     store = ManagedConfigStore()
     store.initialize({})
     values = dotenv_values_from_file(managed)
-    assert values["MODEL"] == values["MODEL_OPUS"] == new
-    assert values["MODEL_SONNET"] == "groq/other"
+    assert values["MODEL"] == values["POOL_MODEL_OPUS"] == new
+    assert values["POOL_MODEL_SONNET"] == "groq/other"
     assert values["REASONING_OPUS"] == "off"
     assert decode_model_fallbacks(values["MODEL_FALLBACKS"]) == (
         ModelFallback(model=new),
@@ -110,7 +110,7 @@ def test_retired_models_repair_managed_config_once_preserving_unknowns(
     managed, _ = _paths(monkeypatch, tmp_path)
     managed.parent.mkdir(parents=True)
     _ = managed.write_text(
-        schema + "MODEL=github_models/old\nMODEL_OPUS=github_models/opus\n"
+        schema + "MODEL=github_models/old\nPOOL_MODEL_OPUS=github_models/opus\n"
         "REASONING_OPUS=off\nMODEL_FALLBACKS=groq/a,github_models/old,deepseek/b\n"
         "GITHUB_MODELS_TOKEN=retired-secret\nGITHUB_MODELS_PROXY=http://user:password@proxy.test\n"
         "UNKNOWN_PRIVATE=unknown-secret\nCUSTOM=\n",
@@ -118,7 +118,7 @@ def test_retired_models_repair_managed_config_once_preserving_unknowns(
     )
     assert consolidate_managed_config({}).changed
     values = dotenv_values_from_file(managed)
-    assert "MODEL" not in values and "MODEL_OPUS" not in values
+    assert "MODEL" not in values and "POOL_MODEL_OPUS" not in values
     assert decode_model_fallbacks(values["MODEL_FALLBACKS"]) == (
         ModelFallback(model="groq/a"),
         ModelFallback(model="deepseek/b"),

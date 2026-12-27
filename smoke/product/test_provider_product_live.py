@@ -46,10 +46,10 @@ def test_model_mapping_matrix_e2e(smoke_config: SmokeConfig) -> None:
     sources = {model.source for model in models}
     assert sources <= {
         "MODEL",
-        "MODEL_FABLE",
-        "MODEL_OPUS",
-        "MODEL_SONNET",
-        "MODEL_HAIKU",
+        "POOL_MODEL_FABLE",
+        "POOL_MODEL_OPUS",
+        "POOL_MODEL_SONNET",
+        "POOL_MODEL_HAIKU",
     }
     for model in models:
         assert model.provider != ""
@@ -175,7 +175,7 @@ def test_mistral_prompt_cache_affinity_e2e(smoke_config: SmokeConfig) -> None:
     headers = conversation_headers(session_id="fcc-smoke-mistral-cache-affinity")
     first_payload = {
         # fcc-smoke-default routes to the MODEL override (the Mistral model);
-        # tier names like claude-opus-4-7 would route to MODEL_OPUS instead.
+        # tier names like claude-opus-4-7 would route to POOL_MODEL_OPUS instead.
         "model": "fcc-smoke-default",
         "max_tokens": 256,
         "system": _long_cacheable_system_prompt(),

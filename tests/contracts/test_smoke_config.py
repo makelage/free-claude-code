@@ -29,10 +29,10 @@ def _settings(**overrides: JsonValue) -> Settings:
     return settings_from_env(
         {
             "MODEL": "nvidia_nim/test",
-            "MODEL_FABLE": None,
-            "MODEL_OPUS": None,
-            "MODEL_SONNET": None,
-            "MODEL_HAIKU": None,
+            "POOL_MODEL_FABLE": None,
+            "POOL_MODEL_OPUS": None,
+            "POOL_MODEL_SONNET": None,
+            "POOL_MODEL_HAIKU": None,
             **overrides,
         }
     )

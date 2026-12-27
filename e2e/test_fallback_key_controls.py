@@ -192,7 +192,7 @@ def test_provider_reload_keeps_draft_and_marks_removed_number_unavailable(
     editor.locator("#field-MODEL_FALLBACKS-add").fill("nvidia_nim/draft")
     select_value(editor.get_by_label("Fallback API key", exact=True), "3")
     editor.get_by_role("button", name="Add fallback", exact=True).click()
-    page.locator("#field-MODEL_SONNET").fill("groq/unsaved")
+    page.locator("#field-POOL_MODEL_SONNET").fill("groq/unsaved")
     page.get_by_role("button", name="Providers", exact=True).click()
     dialog = open_provider(page, "nvidia_nim")
     dialog.get_by_role("button", name="Remove Key 3", exact=True).click()
@@ -200,7 +200,7 @@ def test_provider_reload_keeps_draft_and_marks_removed_number_unavailable(
     expect(dialog).not_to_be_visible()
     expect(page.locator("#applyButton")).to_have_text("Apply")
     page.get_by_role("button", name="Model Config", exact=True).click()
-    expect(page.locator("#field-MODEL_SONNET")).to_have_value("groq/unsaved")
+    expect(page.locator("#field-POOL_MODEL_SONNET")).to_have_value("groq/unsaved")
     key = editor.get_by_label("API key for nvidia_nim/draft", exact=True)
     expect(key).to_have_value("3")
     expect(key.locator("option")).to_have_text(

@@ -92,11 +92,11 @@ def test_admin_retirement_preview_apply_and_runtime_agree(
     env_file = tmp_path / ".fcc" / ".env"
     env_file.parent.mkdir(parents=True)
     _ = env_file.write_text(
-        "FCC_CONFIG_SCHEMA=1\nMODEL=groq/default\nMODEL_OPUS=groq/managed\n"
+        "FCC_CONFIG_SCHEMA=1\nMODEL=groq/default\nPOOL_MODEL_OPUS=groq/managed\n"
         "GITHUB_MODELS_TOKEN=preserve-secret\nGITHUB_MODELS_PROXY=http://user:secret@proxy.test\nPRIVATE=hidden\n",
         encoding="utf-8",
     )
-    monkeypatch.setenv("MODEL_OPUS", "github_models/retired-process")
+    monkeypatch.setenv("POOL_MODEL_OPUS", "github_models/retired-process")
     app = create_test_app()
     client = _local_client(app)
     body = response_object(
@@ -105,8 +105,8 @@ def test_admin_retirement_preview_apply_and_runtime_agree(
             "/admin/api/config/apply",
             json={
                 "values": {
-                    "MODEL_SONNET": "github_models/stale",
-                    "MODEL_OPUS": "deepseek/cannot-unlock",
+                    "POOL_MODEL_SONNET": "github_models/stale",
+                    "POOL_MODEL_OPUS": "deepseek/cannot-unlock",
                     "MODEL_FALLBACKS": "groq/a,github_models/old,deepseek/b",
                 }
             },
@@ -115,8 +115,8 @@ def test_admin_retirement_preview_apply_and_runtime_agree(
     assert body["applied"] is True
     text = env_file.read_text(encoding="utf-8")
     assert "MODEL=groq/default" in text
-    assert "MODEL_SONNET" not in text
-    assert "MODEL_OPUS=groq/managed" in text
+    assert "POOL_MODEL_SONNET" not in text
+    assert "POOL_MODEL_OPUS=groq/managed" in text
     assert decode_model_fallbacks(
         dotenv_values_from_file(env_file)["MODEL_FALLBACKS"]
     ) == (ModelFallback(model="groq/a"), ModelFallback(model="deepseek/b"))
@@ -143,17 +143,17 @@ def test_admin_super_migration_preview_apply_and_runtime_agree(
     env_file = tmp_path / ".fcc" / ".env"
     env_file.parent.mkdir(parents=True)
     _ = env_file.write_text(
-        "FCC_CONFIG_SCHEMA=2\nMODEL=groq/default\nMODEL_OPUS=groq/managed\nPRIVATE=hidden\n",
+        "FCC_CONFIG_SCHEMA=2\nMODEL=groq/default\nPOOL_MODEL_OPUS=groq/managed\nPRIVATE=hidden\n",
         encoding="utf-8",
     )
-    monkeypatch.setenv("MODEL_OPUS", old)
+    monkeypatch.setenv("POOL_MODEL_OPUS", old)
     app = create_test_app()
     client = _local_client(app)
     submission = {
         "values": {
             "MODEL": old,
-            "MODEL_SONNET": old,
-            "MODEL_OPUS": "deepseek/cannot-unlock",
+            "POOL_MODEL_SONNET": old,
+            "POOL_MODEL_OPUS": "deepseek/cannot-unlock",
             "MODEL_FALLBACKS": f"{old},{new},groq/backup",
             "REASONING_SONNET": "off",
         }
@@ -165,8 +165,8 @@ def test_admin_super_migration_preview_apply_and_runtime_agree(
     assert old not in string_payload(body["env_preview"])
     assert "PRIVATE=********" in string_payload(body["env_preview"])
     values = dotenv_values_from_file(env_file)
-    assert values["MODEL"] == values["MODEL_SONNET"] == new
-    assert values["MODEL_OPUS"] == "groq/managed"
+    assert values["MODEL"] == values["POOL_MODEL_SONNET"] == new
+    assert values["POOL_MODEL_OPUS"] == "groq/managed"
     assert values["REASONING_SONNET"] == "off"
     assert values["PRIVATE"] == "hidden"
     effective = provider_manager_for_app(app).current_settings()
@@ -176,7 +176,7 @@ def test_admin_super_migration_preview_apply_and_runtime_agree(
         ModelFallback(model=new),
         ModelFallback(model="groq/backup"),
     )
-    assert os.environ["MODEL_OPUS"] == old
+    assert os.environ["POOL_MODEL_OPUS"] == old
 
 
 @pytest.fixture(autouse=True)
@@ -797,7 +797,7 @@ def test_admin_config_masks_secrets_and_exposes_manifest(
     assert response.status_code == 200
     body = response_object(response)
     keys = {object_payload(field)["key"] for field in array_payload(body["fields"])}
-    assert "MODEL_FABLE" in keys
+    assert "POOL_MODEL_FABLE" in keys
     assert "REASONING_FABLE" in keys
     assert "ANTHROPIC_AUTH_TOKEN" in keys
     assert "PROXY_AUTH_ENABLED" in keys
@@ -867,19 +867,19 @@ def test_admin_config_masks_secrets_and_exposes_manifest(
         if object_payload(field)["key"]
         in {
             "MODEL",
-            "MODEL_FABLE",
-            "MODEL_OPUS",
-            "MODEL_SONNET",
-            "MODEL_HAIKU",
+            "POOL_MODEL_FABLE",
+            "POOL_MODEL_OPUS",
+            "POOL_MODEL_SONNET",
+            "POOL_MODEL_HAIKU",
             "MODEL_FALLBACKS",
         }
     }
     assert model_field_types == {
         "MODEL": "model_list",
-        "MODEL_FABLE": "model_list",
-        "MODEL_OPUS": "model_list",
-        "MODEL_SONNET": "model_list",
-        "MODEL_HAIKU": "model_list",
+        "POOL_MODEL_FABLE": "model_list",
+        "POOL_MODEL_OPUS": "model_list",
+        "POOL_MODEL_SONNET": "model_list",
+        "POOL_MODEL_HAIKU": "model_list",
         "MODEL_FALLBACKS": "model_list",
     }
     fallback_field = next(
@@ -955,7 +955,7 @@ def test_admin_models_include_configured_and_cached_canonical_slugs() -> None:
     settings = settings_from_env(
         {
             "MODEL": "nvidia_nim/configured-model",
-            "MODEL_OPUS": "open_router/anthropic/configured-opus",
+            "POOL_MODEL_OPUS": "open_router/anthropic/configured-opus",
             "OPENROUTER_API_KEY": normalize_api_keys("open-router-key"),
         }
     )

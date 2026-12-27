@@ -81,7 +81,7 @@ def test_count_tokens_retired_model_uses_replacement(
     prefix: str, ref: str, target: str
 ) -> None:
     test_app = create_test_app(
-        Settings(MODEL="groq/default", MODEL_OPUS="deepseek/opus")
+        Settings(MODEL="groq/default", POOL_MODEL_OPUS="deepseek/opus")
     )
     with (
         patch("free_claude_code.api.routes.get_token_count", return_value=5),

@@ -108,7 +108,7 @@ def test_invalid_fallback_records_are_rejected(value: JsonValue) -> None:
 def test_fallback_records_retain_primary_overlap_and_discovery_identity() -> None:
     settings = Settings(
         MODEL="groq/one",
-        MODEL_OPUS="groq/one",
+        POOL_MODEL_OPUS="groq/one",
         MODEL_FALLBACKS=[
             {"model": "groq/one", "reasoning": "off"},
             {"model": "open_router/vendor/two", "reasoning": "max"},

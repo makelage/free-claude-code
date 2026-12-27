@@ -41,7 +41,7 @@ async def catalog_runtime() -> AsyncIterator[tuple[ApplicationRuntime, asyncio.E
     settings = settings_from_env(
         {
             "MODEL": "nvidia_nim/configured",
-            "MODEL_SONNET": "groq/configured",
+            "POOL_MODEL_SONNET": "groq/configured",
             "NVIDIA_NIM_API_KEY": "test",
             "GROQ_API_KEY": "test",
             "MESSAGING_PLATFORM": "none",
