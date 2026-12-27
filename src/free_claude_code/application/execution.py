@@ -535,7 +535,11 @@ class ProviderExecutor:
         if settings is None:
             return (ProviderModelCandidate(target, reasoning),)
         provider = settings.providers.get(target.provider_id)
-        key_count = len(provider.api_keys) if provider is not None else 0
+        if provider is not None:
+            key_count = len(provider.api_keys)
+        else:
+            custom = settings.custom_provider(target.provider_id)
+            key_count = len(custom.api_keys) if custom is not None else 0
         if key_count < 1 or target.api_key_number > key_count:
             return (ProviderModelCandidate(target, reasoning),)
         start = max(1, target.api_key_number)
