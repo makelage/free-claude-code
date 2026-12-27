@@ -30,7 +30,7 @@ from free_claude_code.core.trace import (
     traced_async_stream,
 )
 
-from ..core.model_cooldown import ModelCooldown, model_cooldown
+from ..core.model_cooldown import ModelCooldown, model_cooldown as _default_model_cooldown
 from .model_fallback import CandidateStreamOpener, WireApi, stream_model_candidates
 from .ports import ModelInfoLookup, ProviderCall, ProviderResolver
 from .reasoning import (
@@ -84,7 +84,9 @@ class ProviderExecutor:
             dict(request_headers) if request_headers is not None else {}
         )
         self._settings = settings
-        self._model_cooldown = model_cooldown if model_cooldown is not None else model_cooldown
+        self._model_cooldown = (
+            model_cooldown if model_cooldown is not None else _default_model_cooldown
+        )
 
     def _track_stream(
         self,
