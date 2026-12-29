@@ -161,6 +161,15 @@ async def admin_status(
     return await services.admin.admin_status()
 
 
+@router.get("/admin/api/key-health", response_model=None)
+async def admin_key_health(
+    request: Request, services: ApiServices = Depends(get_services)
+) -> JsonObject:
+    """Per-provider, per-key health so the UI can show which keys are dead."""
+    require_loopback_admin(request)
+    return services.admin.key_health_status()
+
+
 @router.get("/admin/api/providers/{provider_id}/local-status", response_model=None)
 async def local_provider_status(
     provider_id: str, request: Request, services: ApiServices = Depends(get_services)

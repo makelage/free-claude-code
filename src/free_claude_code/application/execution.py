@@ -30,6 +30,7 @@ from free_claude_code.core.trace import (
     traced_async_stream,
 )
 
+from ..core.key_health import KeyHealthTracker, key_health as _default_key_health
 from ..core.model_cooldown import ModelCooldown, model_cooldown as _default_model_cooldown
 from .model_fallback import CandidateStreamOpener, WireApi, stream_model_candidates
 from .ports import ModelInfoLookup, ProviderCall, ProviderResolver
@@ -69,6 +70,7 @@ class ProviderExecutor:
         model_info_lookup: ModelInfoLookup | None = None,
         settings: Settings | None = None,
         model_cooldown: ModelCooldown | None = None,
+        key_health: KeyHealthTracker | None = None,
     ) -> None:
         self._provider_resolver = provider_resolver
         self._model_info_lookup = (
@@ -86,6 +88,9 @@ class ProviderExecutor:
         self._settings = settings
         self._model_cooldown = (
             model_cooldown if model_cooldown is not None else _default_model_cooldown
+        )
+        self._key_health = (
+            key_health if key_health is not None else _default_key_health
         )
 
     def _track_stream(
@@ -107,12 +112,18 @@ class ProviderExecutor:
                         chunk = await anext(stream)
                     except StopAsyncIteration:
                         break
-                    except ExecutionFailure:
+                    except ExecutionFailure as failure:
                         failed = True
                         self._model_cooldown.record_failure(
                             target.provider_id,
                             target.provider_model,
                             target.api_key_number,
+                        )
+                        self._key_health.record_failure(
+                            target.provider_id,
+                            target.api_key_number,
+                            rate_limited=failure.kind is FailureKind.RATE_LIMIT,
+                            kind=failure.kind.value,
                         )
                         raise
                     yield chunk
@@ -122,6 +133,9 @@ class ProviderExecutor:
                         target.provider_id,
                         target.provider_model,
                         target.api_key_number,
+                    )
+                    self._key_health.record_success(
+                        target.provider_id, target.api_key_number
                     )
 
         return _aiter()

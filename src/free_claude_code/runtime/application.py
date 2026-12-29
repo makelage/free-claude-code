@@ -34,6 +34,7 @@ from free_claude_code.config.settings import Settings
 from free_claude_code.core.async_rwlock import AsyncReadWriteLock
 from free_claude_code.core.async_tasks import run_sync_owned
 from free_claude_code.core.json_types import JsonObject
+from free_claude_code.core.key_health import key_health, key_health_report
 from free_claude_code.core.text import text_or
 from free_claude_code.core.version import package_version
 from free_claude_code.messaging.voice import Transcriber
@@ -412,6 +413,14 @@ class ApplicationRuntime:
                 for provider_id, model_ids in self.provider_manager.cached_model_ids().items()
             },
         }
+
+    def key_health_status(self) -> JsonObject:
+        """Per-provider, per-key health for the Admin UI's key rotation view.
+
+        Reports every configured key (built-in and custom providers); keys
+        without recorded traffic report status ``idle``.
+        """
+        return key_health_report(self.settings, key_health)
 
     async def test_provider(self, provider_id: str) -> JsonObject:
         result = await self.provider_manager.refresh_provider(provider_id)
