@@ -48,6 +48,12 @@ T = TypeVar("T")
 DEFAULT_UPSTREAM_BASE_DELAY = 2.0
 DEFAULT_UPSTREAM_MAX_DELAY = 60.0
 DEFAULT_UPSTREAM_JITTER = 1.0
+# Rate-limit (429) is quota pressure, not a hard outage, so we probe the next
+# key/provider on a much shorter backoff instead of waiting out the full
+# upstream window; this keeps model/key rotation snappy under rate limiting.
+DEFAULT_RATE_LIMIT_BASE_DELAY = 0.5
+DEFAULT_RATE_LIMIT_MAX_DELAY = 6.0
+DEFAULT_RATE_LIMIT_JITTER = 0.5
 
 _quiet_discovery = ContextVar("quiet_discovery_recovery_logs", default=False)
 
@@ -590,6 +596,9 @@ class ProviderAdmissionController:
         base_delay: float = DEFAULT_UPSTREAM_BASE_DELAY,
         max_delay: float = DEFAULT_UPSTREAM_MAX_DELAY,
         jitter: float = DEFAULT_UPSTREAM_JITTER,
+        rate_limit_base_delay: float = DEFAULT_RATE_LIMIT_BASE_DELAY,
+        rate_limit_max_delay: float = DEFAULT_RATE_LIMIT_MAX_DELAY,
+        rate_limit_jitter: float = DEFAULT_RATE_LIMIT_JITTER,
         capacity: ProviderCapacityLimiter | None = None,
     ) -> None:
         limits = ProviderAdmissionLimits(
@@ -600,6 +609,7 @@ class ProviderAdmissionController:
             provider_name,
             capacity if capacity is not None else ProviderCapacityLimiter(limits),
             RecoveryTiming(base_delay, max_delay, jitter),
+            RecoveryTiming(rate_limit_base_delay, rate_limit_max_delay, rate_limit_jitter),
         )
         logger.info(
             "Provider admission initialized for {} ({} req / {}s, "
@@ -655,10 +665,12 @@ class _RecoveryGate:
         provider_name: str,
         capacity: ProviderCapacityLimiter,
         timing: RecoveryTiming,
+        rate_limit_timing: RecoveryTiming | None = None,
     ) -> None:
         self.provider_name = provider_name
         self.capacity = capacity
         self._timing = timing
+        self._rate_limit_timing = rate_limit_timing
         self._changed = asyncio.Event()
         self._expiry_timer: asyncio.TimerHandle | None = None
         self._expiry_deadline: float | None = None
@@ -847,6 +859,13 @@ class _RecoveryGate:
         episode = self._episodes.get(execution.model)
         probing = self._matching_probe(execution, permit) is not None
         now = time.monotonic()
+        # A 429 is quota pressure, not a hard outage: use the shorter
+        # rate-limit backoff so key/model rotation probes quickly.
+        timing = (
+            self._rate_limit_timing
+            if self._rate_limit_timing is not None and status == 429
+            else self._timing
+        )
         transition = on_failure(
             FailedAttempt(
                 attempt=execution.tries_used,
@@ -865,8 +884,8 @@ class _RecoveryGate:
                 and not episode.leader.has_active_attempt,
             ),
             now=now,
-            timing=self._timing,
-            noise=random.uniform(0, self._timing.jitter),
+            timing=timing,
+            noise=random.uniform(0, timing.jitter),
         )
         label = self._failure_label(status, error)
         match transition:

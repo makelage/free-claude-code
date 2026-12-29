@@ -543,19 +543,31 @@ class ProviderExecutor:
         if key_count < 1 or target.api_key_number > key_count:
             return (ProviderModelCandidate(target, reasoning),)
         start = max(1, target.api_key_number)
+        keys = list(range(start, key_count + 1))
+        # Skip keys of this model that are currently in cooldown so the runner
+        # jumps to a warm key instead of burning backoff on a known-bad one.
+        if self._model_cooldown is not None:
+            active = [
+                key
+                for key in keys
+                if not self._model_cooldown.is_cooled_down(
+                    target.provider_id, target.provider_model, key
+                )
+            ]
+            if active:
+                keys = active
         if key_count > 1:
             logger.info(
-                "Key rotation for {provider}/{model}: trying API keys {start}..{count}",
+                "Key rotation for {provider}/{model}: trying API keys {keys}",
                 provider=target.provider_id,
                 model=target.provider_model,
-                start=start,
-                count=key_count,
+                keys=keys,
             )
         return tuple(
             ProviderModelCandidate(
                 replace(target, api_key_number=key), reasoning
             )
-            for key in range(start, key_count + 1)
+            for key in keys
         )
 
     def _response_stream(
