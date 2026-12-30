@@ -10,6 +10,7 @@ const state = {
   authPollers: new Map(),
   authStatuses: new Map(),
   providerChecks: new Map(),
+  keyHealth: null,
   providerId: null,
   customProvider: null,
   configRefreshRequired: false,
@@ -412,6 +413,10 @@ function updateProviderCard(provider) {
   availability.className = "provider-availability-result";
   availability.dataset.providerAvailabilityResult = provider.provider_id;
   availability.hidden = true;
+  const keyHealth = document.createElement("span");
+  keyHealth.className = "provider-key-health";
+  keyHealth.dataset.providerKeyHealth = provider.provider_id;
+  keyHealth.hidden = true;
   const actions = document.createElement("div");
   actions.className = "provider-actions";
   if (oauth) populateConnectedAccountActions(provider, status, actions);
@@ -423,7 +428,7 @@ function updateProviderCard(provider) {
     settings.setAttribute("aria-controls", "providerDialog");
     actions.appendChild(settings);
   }
-  card.replaceChildren(title, meta, result, availability, actions);
+  card.replaceChildren(title, meta, result, availability, keyHealth, actions);
   const next = [...grid.children].find((other) => other !== card &&
     connectedAccountName(provider).localeCompare(providerDisplayName(other.dataset.provider), "en", { sensitivity: "base" }) < 0);
   if (card.parentElement !== grid || card.nextElementSibling !== (next || null)) grid.insertBefore(card, next || null);
@@ -435,11 +440,12 @@ function updateProviderCard(provider) {
     (controls.find((control) => control.textContent === focusedLabel) || actions.querySelector("button:not(:disabled)"))?.focus({ preventScroll: true });
   }
   renderProviderCheckResult(provider.provider_id);
+  renderProviderKeyHealth(provider.provider_id);
 }
 
 async function refreshProviderConfig() {
   if (!state.configRefreshRequired) return true;
-  try { await load({ providersOnly: true }); return true; }
+  try { await load({ providersOnly: true }); refreshKeyHealth(); return true; }
   catch (error) { showMessage(`Could not reload settings: ${error.message}`, "error"); return false; }
 }
 
@@ -836,6 +842,43 @@ function renderProviderCheckResult(providerId) {
     renderProviderCheckMessage(byId("providerDialogCheck"), check);
     renderProviderCheckMessage(byId("providerDialogAvailability"), check?.availability);
   }
+}
+
+async function refreshKeyHealth() {
+  try {
+    state.keyHealth = await api("/admin/api/key-health");
+  } catch {
+    // Advisory data; a missing or unavailable API just keeps the badges hidden.
+    return;
+  }
+  document.querySelectorAll("[data-provider-key-health]").forEach((element) => {
+    renderProviderKeyHealth(element.dataset.providerKeyHealth);
+  });
+}
+
+function renderProviderKeyHealth(providerId) {
+  const card = document.querySelector(`[data-provider="${providerId}"]`);
+  const element = card?.querySelector(".provider-key-health");
+  if (!element) return;
+  const entries = state.keyHealth?.[providerId] || [];
+  const problems = entries.filter((entry) => entry.status === "failed" || entry.status === "rate_limited");
+  element.hidden = !problems.length;
+  if (!problems.length) {
+    element.textContent = "";
+    element.title = "";
+    return;
+  }
+  element.classList.toggle("error", problems.some((entry) => entry.status === "failed"));
+  element.title = problems.map((entry) =>
+    entry.status === "rate_limited"
+      ? `Key ${entry.api_key_number}: rate limited (${entry.rate_limit_failures}x 429, last ${entry.last_failure_at || "unknown"})`
+      : `Key ${entry.api_key_number}: failed (${entry.failures} failures, last ${entry.last_failure_at || "unknown"})`,
+  ).join("\n");
+  element.textContent = problems.length === 1
+    ? `Key ${problems[0].api_key_number} failing`
+    : problems.length === entries.length
+      ? `All ${entries.length} keys failing`
+      : `${problems.length} of ${entries.length} keys failing`;
 }
 
 function renderSections(sections, fields) {
@@ -2654,6 +2697,12 @@ new ResizeObserver(([entry]) => {
   );
 }).observe(document.querySelector(".action-bar"), { box: "border-box" });
 
-load().then(showRestartNotice).catch((error) => {
+load().then(() => {
+  showRestartNotice();
+  refreshKeyHealth();
+  // Key health is passive (recorded by real traffic), so poll to keep the
+  // badges current without waiting for the next config reload.
+  setInterval(refreshKeyHealth, 30000);
+}).catch((error) => {
   showMessage(error.message, "error");
 });

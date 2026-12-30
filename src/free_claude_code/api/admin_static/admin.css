@@ -437,6 +437,18 @@ button.startup-busy::before,
   color: var(--info);
 }
 
+/* Which provider API keys are currently failing or rate limited. */
+.provider-key-health {
+  color: var(--warning, #b45309);
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: help;
+}
+
+.provider-key-health.error {
+  color: var(--error);
+}
+
 .provider-actions {
   display: flex;
   flex-wrap: wrap;
