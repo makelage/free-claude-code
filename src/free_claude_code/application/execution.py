@@ -14,7 +14,11 @@ from free_claude_code.core.anthropic import (
     get_token_count,
 )
 from free_claude_code.core.anthropic.tokens import TokenCounter
-from free_claude_code.core.failures import ExecutionFailure, FailureKind
+from free_claude_code.core.failures import (
+    ExecutionFailure,
+    FailureKind,
+    find_execution_failure,
+)
 from free_claude_code.core.gemini.tokens import estimate_gemini_input_tokens
 from free_claude_code.core.openai_responses import (
     OpenAIResponsesRequest,
@@ -106,29 +110,42 @@ class ProviderExecutor:
 
         async def _aiter() -> AsyncIterator[StreamOutput]:
             failed = False
+            completed = False
             try:
                 while True:
                     try:
                         chunk = await anext(stream)
                     except StopAsyncIteration:
+                        completed = True
                         break
-                    except ExecutionFailure as failure:
+                    except Exception as exc:
+                        # Record any provider failure, including client
+                        # exceptions (e.g. openai RateLimitError) that
+                        # surface from the stream without being re-raised as
+                        # ExecutionFailure. Cancellation / generator close
+                        # are BaseExceptions and intentionally bypass this
+                        # recorder.
                         failed = True
                         self._model_cooldown.record_failure(
                             target.provider_id,
                             target.provider_model,
                             target.api_key_number,
                         )
+                        failure = find_execution_failure(exc)
+                        kind = failure.kind.value if failure is not None else None
+                        if kind is None:
+                            status = getattr(exc, "status_code", None)
+                            kind = "rate_limit" if status == 429 else "unhandled"
                         self._key_health.record_failure(
                             target.provider_id,
                             target.api_key_number,
-                            rate_limited=failure.kind is FailureKind.RATE_LIMIT,
-                            kind=failure.kind.value,
+                            rate_limited=kind == "rate_limit",
+                            kind=kind,
                         )
-                        raise
+                        raise exc
                     yield chunk
             finally:
-                if not failed:
+                if not failed and completed:
                     self._model_cooldown.record_success(
                         target.provider_id,
                         target.provider_model,
