@@ -489,6 +489,18 @@ class ProviderExecutor:
             continuation: ContinuationSeed | None,
         ) -> AsyncIterator[StreamOutput]:
             target = candidate.target
+            if self._model_cooldown.is_cooled_down(
+                target.provider_id, target.provider_model, target.api_key_number
+            ):
+                raise ExecutionFailure(
+                    kind=FailureKind.UNAVAILABLE,
+                    status_code=503,
+                    message=(
+                        f"{target.provider_id}/{target.provider_model} key "
+                        f"{target.api_key_number} is in cooldown"
+                    ),
+                    retryable=False,
+                )
             provider = await self._provider_resolver(
                 target.provider_id, target.api_key_number
             )
@@ -497,20 +509,25 @@ class ProviderExecutor:
                 model=target.provider_model,
                 preference=candidate.reasoning_preference,
             )
-            return provider.stream_chat(
-                request,
-                self._call(
-                    request_id=request_id,
-                    response_model=routed.resolved.original_model,
-                    reasoning=resolve_fallback_reasoning(
-                        routed.reasoning,
-                        candidate.reasoning_preference,
-                        client=client_reasoning,
+            # The chat wire carries the live traffic (including 429 rotation),
+            # so it must be tracked like every other candidate stream.
+            return self._track_stream(
+                provider.stream_chat(
+                    request,
+                    self._call(
+                        request_id=request_id,
+                        response_model=routed.resolved.original_model,
+                        reasoning=resolve_fallback_reasoning(
+                            routed.reasoning,
+                            candidate.reasoning_preference,
+                            client=client_reasoning,
+                        ),
+                        input_tokens=input_tokens,
+                        target=target,
+                        continuation=continuation,
                     ),
-                    input_tokens=input_tokens,
-                    target=target,
-                    continuation=continuation,
                 ),
+                target,
             )
 
         return self._response_stream(
