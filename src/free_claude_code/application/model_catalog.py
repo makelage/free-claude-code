@@ -94,7 +94,7 @@ def read_model_catalog(
         models = {
             ref: model
             for ref, model in models.items()
-            if pattern.search(ref)
+            if pattern.search(ref) or pattern.search(model.display_name)
         }
     default_model = models.get(settings.primary_model)
     return ModelCatalog(
