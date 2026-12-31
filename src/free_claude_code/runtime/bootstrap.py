@@ -108,55 +108,38 @@ def build_asgi_app(
         web_tools=HTTPWebToolsClient(),
         code=code_service,
     )
+    # 按供应商特性自动注入冷却策略：
+    # 每日免费额度重置的供应商使用 UNTIL_MIDNIGHT（等到 UTC 0:00 重置）；
+    # 按量付费及本地供应商保持默认 FIXED（30分钟冷却）。
+    _inject_cooldown_strategies(settings)
+
     return RuntimeASGIApp(create_app(services), runtime)
 
 
-def _inject_cooldown_strategies() -> None:
+def _inject_cooldown_strategies(settings: Settings) -> None:
     """为每日配额重置的供应商注入 UNTIL_MIDNIGHT 冷却策略。
 
-    这些供应商通常提供每日免费额度，在 UTC 0:00 重置。
-    按量付费供应商（nvidia_nim、openai_api、anthropic 等）和本地供应商
-    保持默认 FIXED 策略，无需在此列出。
+    供应商列表来自 settings.cooldown_until_midnight_providers
+    （环境变量 COOLDOWN_UNTIL_MIDNIGHT_PROVIDERS，逗号分隔），
+    每项可以是 provider_id 或自定义供应商的 display_name，用户可自行增删。
     """
-    until_midnight_providers = (
-        "gemini",
-        "open_router",
-        "groq",
-        "deepseek",
-        "kimi",
-        "kimi_code",
-        "mistral",
-        "mistral_codestral",
-        "zai",
-        "zai_api",
-        "together",
-        "fireworks",
-        "novita",
-        "sambanova",
-        "cerebras",
-        "deepinfra",
-        "siliconflow",
-        "nebius",
-        "chutes",
-        "featherless",
-        "vercel",
-        "huggingface",
-        "cohere",
-        "wafer",
-        "kilo",
-        "minimax",
-        "poolside",
-        "llm7",
-        "scaleway",
-        "lightning",
-        "experiential",
-        "cheaperinference",
-        "orcarouter",
-        "atlascloud",
-        "xkiro",
-        "opper",
-        "ollama_cloud",
-    )
+    # 把配置项中的名称解析为 provider_id：支持直接写 provider_id，
+    # 也支持写自定义供应商的 display_name（不区分大小写）。
+    name_to_id = {
+        item.display_name.casefold(): item.provider_id
+        for item in settings.custom_providers
+    }
+    until_midnight_providers: list[str] = []
+    for raw in settings.cooldown_until_midnight_providers.split(","):
+        provider_id = raw.strip()
+        if not provider_id:
+            continue
+        # 如果命中自定义供应商的 display_name，映射到 provider_id
+        mapped = name_to_id.get(provider_id.casefold())
+        if mapped is not None:
+            provider_id = mapped
+        if provider_id not in until_midnight_providers:
+            until_midnight_providers.append(provider_id)
     for provider_id in until_midnight_providers:
         # 按 provider_id 整体注入：该供应商下所有 model/key 均生效 UNTIL_MIDNIGHT
         model_cooldown.set_strategy(provider_id, None, None, CooldownStrategy.UNTIL_MIDNIGHT)

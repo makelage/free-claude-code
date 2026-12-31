@@ -333,6 +333,22 @@ class Settings(BaseModel):
         gt=0,
         validation_alias="PROVIDER_MAX_ATTEMPTS",
     )
+
+    # ==================== Cooldown Strategies ====================
+    # Provider IDs whose cooldown resets at midnight (Beijing time / UTC+8)
+    # instead of a fixed 30-minute window. Comma-separated provider IDs.
+    # Custom providers can be added here to opt in to UNTIL_MIDNIGHT.
+    cooldown_until_midnight_providers: str = Field(
+        default=(
+            "gemini,open_router,groq,deepseek,kimi,kimi_code,mistral,"
+            "mistral_codestral,zai,zai_api,together,fireworks,novita,"
+            "sambanova,cerebras,deepinfra,siliconflow,nebius,chutes,"
+            "featherless,vercel,huggingface,cohere,wafer,kilo,minimax,"
+            "poolside,llm7,scaleway,lightning,experiential,cheaperinference,"
+            "orcarouter,atlascloud,xkiro,opper,ollama_cloud"
+        ),
+        validation_alias="COOLDOWN_UNTIL_MIDNIGHT_PROVIDERS",
+    )
     reasoning_policy: ReasoningPreference = Field(
         default=ReasoningPreference.CLIENT,
         validation_alias="REASONING_POLICY",
