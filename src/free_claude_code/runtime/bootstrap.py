@@ -95,10 +95,6 @@ def build_asgi_app(
         restart_callback=restart_callback,
         connected_accounts={"openai": openai_auth, "github_copilot": copilot_auth},
     )
-    # 按供应商特性自动注入冷却策略：
-    # 每日免费额度重置的供应商使用 UNTIL_MIDNIGHT（等到 UTC 0:00 重置）；
-    # 按量付费及本地供应商保持默认 FIXED（30分钟冷却）。
-    _inject_cooldown_strategies()
 
     services = ApiServices(
         requests=provider_manager,
