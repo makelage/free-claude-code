@@ -21,6 +21,7 @@ from free_claude_code.config.paths import (
 from free_claude_code.config.settings import Settings
 from free_claude_code.core.async_tasks import run_sync_owned
 from free_claude_code.messaging.voice import Transcriber
+from free_claude_code.core.model_cooldown import CooldownStrategy, model_cooldown
 from free_claude_code.providers.base import BaseProvider, ProviderConfig
 from free_claude_code.providers.github_copilot.auth import CopilotAuthManager
 from free_claude_code.providers.history_negotiation import HistoryModeCache
@@ -94,6 +95,11 @@ def build_asgi_app(
         restart_callback=restart_callback,
         connected_accounts={"openai": openai_auth, "github_copilot": copilot_auth},
     )
+    # 按供应商特性自动注入冷却策略：
+    # 每日免费额度重置的供应商使用 UNTIL_MIDNIGHT（等到 UTC 0:00 重置）；
+    # 按量付费及本地供应商保持默认 FIXED（30分钟冷却）。
+    _inject_cooldown_strategies()
+
     services = ApiServices(
         requests=provider_manager,
         admin=runtime,
@@ -103,6 +109,56 @@ def build_asgi_app(
         code=code_service,
     )
     return RuntimeASGIApp(create_app(services), runtime)
+
+
+def _inject_cooldown_strategies() -> None:
+    """为每日配额重置的供应商注入 UNTIL_MIDNIGHT 冷却策略。
+
+    这些供应商通常提供每日免费额度，在 UTC 0:00 重置。
+    按量付费供应商（nvidia_nim、openai_api、anthropic 等）和本地供应商
+    保持默认 FIXED 策略，无需在此列出。
+    """
+    until_midnight_providers = (
+        "gemini",
+        "open_router",
+        "groq",
+        "deepseek",
+        "kimi",
+        "kimi_code",
+        "mistral",
+        "mistral_codestral",
+        "zai",
+        "zai_api",
+        "together",
+        "fireworks",
+        "novita",
+        "sambanova",
+        "cerebras",
+        "deepinfra",
+        "siliconflow",
+        "nebius",
+        "chutes",
+        "featherless",
+        "vercel",
+        "huggingface",
+        "cohere",
+        "wafer",
+        "kilo",
+        "minimax",
+        "poolside",
+        "llm7",
+        "scaleway",
+        "lightning",
+        "experiential",
+        "cheaperinference",
+        "orcarouter",
+        "atlascloud",
+        "xkiro",
+        "opper",
+        "ollama_cloud",
+    )
+    for provider_id in until_midnight_providers:
+        model_cooldown.set_strategy(provider_id, "default-model", 1, CooldownStrategy.UNTIL_MIDNIGHT)
 
 
 def _load_openai_provider(*, auth: OpenAIAuthManager) -> ProviderFactory:
