@@ -861,24 +861,34 @@ function renderProviderKeyHealth(providerId) {
   const element = card?.querySelector(".provider-key-health");
   if (!element) return;
   const entries = state.keyHealth?.[providerId] || [];
-  const problems = entries.filter((entry) => entry.status === "failed" || entry.status === "rate_limited");
+  // rate_limited = every *configured* model for this key is in cooldown right
+  // now (auto-recovers in <=30 min). dead_suspect = never succeeded, many
+  // failures (display hint only, not gated on).
+  const limited = entries.filter((entry) => entry.status === "rate_limited");
+  const suspects = entries.filter((entry) => entry.dead_suspect);
+  const problems = [...new Set([...limited, ...suspects])];
   element.hidden = !problems.length;
   if (!problems.length) {
     element.textContent = "";
     element.title = "";
     return;
   }
-  element.classList.toggle("error", problems.some((entry) => entry.status === "failed"));
-  element.title = problems.map((entry) =>
-    entry.status === "rate_limited"
-      ? `Key ${entry.api_key_number}: rate limited (${entry.rate_limit_failures}x 429, last ${entry.last_failure_at || "unknown"})`
-      : `Key ${entry.api_key_number}: failed (${entry.failures} failures, last ${entry.last_failure_at || "unknown"})`,
-  ).join("\n");
+  element.classList.toggle("error", suspects.length > 0);
+  element.title = problems.map((entry) => {
+    const parts = [];
+    if (entry.status === "rate_limited") {
+      parts.push(`Key ${entry.api_key_number}: all configured models in cooldown (${entry.cooled_models}/${entry.configured_models}), auto-recovers within 30 min`);
+    }
+    if (entry.dead_suspect) {
+      parts.push(`Key ${entry.api_key_number}: never succeeded, ${entry.failures} failures (possible bad key, last ${entry.last_failure_at || "unknown"})`);
+    }
+    return parts.join("\n");
+  }).join("\n");
   element.textContent = problems.length === 1
-    ? `Key ${problems[0].api_key_number} failing`
+    ? `Key ${problems[0].api_key_number} issue`
     : problems.length === entries.length
-      ? `All ${entries.length} keys failing`
-      : `${problems.length} of ${entries.length} keys failing`;
+      ? `All ${entries.length} keys have issues`
+      : `${problems.length} of ${entries.length} keys have issues`;
 }
 
 function renderSections(sections, fields) {

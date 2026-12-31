@@ -62,6 +62,24 @@ class ModelCooldown:
         with self._lock:
             self._records.pop(key, None)
 
+    def cooled_models(
+        self,
+        provider_id: str,
+        api_key_number: int,
+        models: list[str] | tuple[str, ...],
+    ) -> list[str]:
+        """Return the subset of ``models`` currently in cooldown for this key.
+
+        Read-only aggregation: the caller passes the *configured* model set
+        for the provider, so unconfigured provider models are never counted.
+        Each result auto-expires with its 30-minute cooldown.
+        """
+        return [
+            model for model in models if self.is_cooled_down(
+                provider_id, model, api_key_number
+            )
+        ]
+
 
 # Shared instance used by ProviderExecutor across requests.
 model_cooldown = ModelCooldown()

@@ -35,6 +35,7 @@ from free_claude_code.core.async_rwlock import AsyncReadWriteLock
 from free_claude_code.core.async_tasks import run_sync_owned
 from free_claude_code.core.json_types import JsonObject
 from free_claude_code.core.key_health import key_health, key_health_report
+from free_claude_code.core.model_cooldown import model_cooldown
 from free_claude_code.core.text import text_or
 from free_claude_code.core.version import package_version
 from free_claude_code.messaging.voice import Transcriber
@@ -417,10 +418,13 @@ class ApplicationRuntime:
     def key_health_status(self) -> JsonObject:
         """Per-provider, per-key health for the Admin UI's key rotation view.
 
-        Reports every configured key (built-in and custom providers); keys
-        without recorded traffic report status ``idle``.
+        Reports every configured key (built-in and custom providers). The
+        ``status`` field is aggregated live from the shared ``model_cooldown``
+        gate over each provider's *configured* models (a key is healthy while
+        any configured model is out of cooldown); the remaining fields are
+        read-only history from the ``key_health`` tracker.
         """
-        return key_health_report(self.settings, key_health)
+        return key_health_report(self.settings, key_health, model_cooldown)
 
     async def test_provider(self, provider_id: str) -> JsonObject:
         result = await self.provider_manager.refresh_provider(provider_id)
