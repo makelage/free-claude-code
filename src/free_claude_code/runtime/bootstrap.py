@@ -158,7 +158,8 @@ def _inject_cooldown_strategies() -> None:
         "ollama_cloud",
     )
     for provider_id in until_midnight_providers:
-        model_cooldown.set_strategy(provider_id, "default-model", 1, CooldownStrategy.UNTIL_MIDNIGHT)
+        # 按 provider_id 整体注入：该供应商下所有 model/key 均生效 UNTIL_MIDNIGHT
+        model_cooldown.set_strategy(provider_id, None, None, CooldownStrategy.UNTIL_MIDNIGHT)
 
 
 def _load_openai_provider(*, auth: OpenAIAuthManager) -> ProviderFactory:

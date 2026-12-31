@@ -40,19 +40,32 @@ class ModelCooldown:
         *,
         max_failures: int = 3,
         cooldown_minutes: int = 30,
-        strategies: dict[tuple[str, str, int], CooldownStrategy] | None = None,
+        strategies: dict[tuple[str, str | None, int | None], CooldownStrategy] | None = None,
     ) -> None:
         self._max_failures = max_failures
         self._cooldown = timedelta(minutes=cooldown_minutes)
-        self._strategies = dict(strategies or {})
+        self._strategies: dict[tuple[str, str | None, int | None], CooldownStrategy] = dict(
+            strategies or {}
+        )
         self._records: dict[tuple[str, str, int], _CooldownRecord] = {}
         self._lock = Lock()
 
     def _key(self, provider_id: str, model: str, api_key_number: int) -> tuple[str, str, int]:
         return (provider_id, model, api_key_number)
 
+    def _provider_key(self, provider_id: str) -> tuple[str, None, None]:
+        return (provider_id, None, None)
+
     def _strategy_for(self, key: tuple[str, str, int]) -> CooldownStrategy:
-        return self._strategies.get(key, CooldownStrategy.FIXED)
+        provider_id, model, api_key_number = key
+        # 先按完整 (provider, model, key) 匹配
+        if key in self._strategies:
+            return self._strategies[key]
+        # 再按 provider 级别匹配（允许按供应商整体注入策略）
+        provider_key = self._provider_key(provider_id)
+        if provider_key in self._strategies:
+            return self._strategies[provider_key]
+        return CooldownStrategy.FIXED
 
     def _next_midnight_utc(self) -> datetime:
         now = datetime.now(timezone.utc)
@@ -137,16 +150,25 @@ class ModelCooldown:
     def set_strategy(
         self,
         provider_id: str,
-        model: str,
-        api_key_number: int,
-        strategy: CooldownStrategy,
+        model: str | None = None,
+        api_key_number: int | None = None,
+        strategy: CooldownStrategy = CooldownStrategy.FIXED,
     ) -> None:
-        """为指定的 (provider, model, key) 设置冷却策略。"""
-        key = self._key(provider_id, model, api_key_number)
+        """为指定的 (provider, model, key) 或整个 provider 设置冷却策略。
+
+        当 model 为 None 时，表示对该供应商下所有 model/key 生效。
+        """
+        key = (provider_id, model, api_key_number)
         with self._lock:
             self._strategies[key] = strategy
-            record = self._records.get(key)
-            if record is not None:
+            # 同步刷新已存在的记录，避免策略注入后旧记录仍按旧策略执行
+            for record_key, record in self._records.items():
+                if record_key[0] != provider_id:
+                    continue
+                if model is not None and record_key[1] != model:
+                    continue
+                if api_key_number is not None and record_key[2] != api_key_number:
+                    continue
                 record.strategy = strategy
 
 
