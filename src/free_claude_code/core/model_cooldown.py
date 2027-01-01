@@ -127,11 +127,21 @@ class ModelCooldown:
                 record = _CooldownRecord(strategy=self._strategy_for(key))
                 self._records[key] = record
             record.fail_count += 1
-            if record.fail_count >= self._max_failures:
+            provider_strategy = self._strategy_for(key)
+            # 429 is a definitive "quota exhausted" signal: UNTIL_MIDNIGHT
+            # (daily-quota) providers cool down on the FIRST 429 instead of
+            # waiting for the consecutive-failure threshold, because periodic
+            # quota-recovery successes pop the record and would keep wiping
+            # the counter forever.
+            if status_code == 429 and provider_strategy == CooldownStrategy.UNTIL_MIDNIGHT:
+                threshold = 1
+            else:
+                threshold = self._max_failures
+            if record.fail_count >= threshold:
                 now = datetime.now(timezone.utc)
                 # 429 限流：按 provider 配置的策略；其它错误：强制 FIXED 30 分钟
                 if status_code == 429:
-                    strategy = self._strategy_for(key)
+                    strategy = provider_strategy
                 else:
                     strategy = CooldownStrategy.FIXED
                 if strategy == CooldownStrategy.UNTIL_MIDNIGHT:
