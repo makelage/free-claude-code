@@ -108,9 +108,17 @@ class ModelCooldown:
             return False
 
     def record_failure(
-        self, provider_id: str, model: str, api_key_number: int
+        self,
+        provider_id: str,
+        model: str,
+        api_key_number: int,
+        status_code: int | None = None,
     ) -> None:
-        """Record a failure; start cooldown when the threshold is reached."""
+        """Record a failure; start cooldown when the threshold is reached.
+
+        429 限流错误：按该供应商配置的策略（可能是 UNTIL_MIDNIGHT 或 FIXED）。
+        其它错误：强制 FIXED 30 分钟冷却。
+        """
         key = self._key(provider_id, model, api_key_number)
         with self._lock:
             record = self._records.get(key)
@@ -120,7 +128,11 @@ class ModelCooldown:
             record.fail_count += 1
             if record.fail_count >= self._max_failures:
                 now = datetime.now(timezone.utc)
-                strategy = self._strategy_for(key)
+                # 429 限流：按 provider 配置的策略；其它错误：强制 FIXED 30 分钟
+                if status_code == 429:
+                    strategy = self._strategy_for(key)
+                else:
+                    strategy = CooldownStrategy.FIXED
                 if strategy == CooldownStrategy.UNTIL_MIDNIGHT:
                     record.cooldown_until = self._next_midnight_utc()
                 elif strategy == CooldownStrategy.IMMEDIATE:

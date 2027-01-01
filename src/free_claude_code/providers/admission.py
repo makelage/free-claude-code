@@ -18,6 +18,7 @@ from loguru import logger
 from free_claude_code.config.constants import PROVIDER_MAX_ATTEMPTS_DEFAULT
 from free_claude_code.core.diagnostics import reported_http_status
 from free_claude_code.core.json_types import is_wire_mapping
+from free_claude_code.core.model_cooldown import model_cooldown
 from free_claude_code.core.stream_delivery import (
     StreamDeliveryState,
     current_stream_delivery,
@@ -296,6 +297,14 @@ class ProviderExecution:
                     decision = await attempt.fail(
                         error,
                         provider_failure_override=provider_failure_override,
+                    )
+                    # 每次向供应商发起 API 调用而未成功，都记入冷却计算
+                    status = reported_http_status(error)
+                    model_cooldown.record_failure(
+                        self._gate.provider_name,
+                        self._model,
+                        self._api_key_number,
+                        status_code=status,
                     )
                     if not decision.retry_allowed:
                         if decision.error is not error:

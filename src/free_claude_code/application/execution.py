@@ -125,12 +125,12 @@ class ProviderExecutor:
                         # ExecutionFailure. Cancellation / generator close
                         # are BaseExceptions and intentionally bypass this
                         # recorder.
+                        #
+                        # Note: per-attempt failure is already recorded in
+                        # providers/admission.py run_call for every physical
+                        # upstream call. model_cooldown is not incremented
+                        # here again to avoid double counting.
                         failed = True
-                        self._model_cooldown.record_failure(
-                            target.provider_id,
-                            target.provider_model,
-                            target.api_key_number,
-                        )
                         failure = find_execution_failure(exc)
                         kind = failure.kind.value if failure is not None else None
                         if kind is None:
