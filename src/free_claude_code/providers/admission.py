@@ -300,6 +300,13 @@ class ProviderExecution:
                     )
                     # 每次向供应商发起 API 调用而未成功，都记入冷却计算
                     status = reported_http_status(error)
+                    if status is None:
+                        # reported_http_status 取不到时，从异常消息推断：
+                        # 如 "Upstream provider ... returned HTTP 429" 或
+                        # "Provider rate limit reached"
+                        error_text = str(error)
+                        if "429" in error_text or "rate_limit" in error_text.lower():
+                            status = 429
                     model_cooldown.record_failure(
                         self._gate.provider_name,
                         self._model,

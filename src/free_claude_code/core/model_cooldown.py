@@ -71,7 +71,8 @@ class ModelCooldown:
         return CooldownStrategy.FIXED
 
     def _next_midnight_utc(self) -> datetime:
-        now = datetime.now(timezone.utc)
+        """下一个北京时间（UTC+8）凌晨 0:00，供 UNTIL_MIDNIGHT 策略使用。"""
+        now = datetime.now(_BEIJING)
         return (now + timedelta(days=1)).replace(
             hour=0, minute=0, second=0, microsecond=0
         )
@@ -87,7 +88,7 @@ class ModelCooldown:
                 return False
 
             strategy = self._strategy_for(key)
-            now = datetime.now(timezone.utc)
+            now = datetime.now(_BEIJING)
 
             if record.cooldown_until is None:
                 # IMMEDIATE 策略：记录失败但不设置冷却时间，立即可用
